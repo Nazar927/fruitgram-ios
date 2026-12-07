@@ -68,6 +68,19 @@ jobs:
           set -e
           cd /Users/Shared/telegram-ios
           BUILD_NUMBER=$((100000 + ${{ github.run_number }}))
+          if [ "$(uname -m)" = "x86_64" ]; then
+            # versions.json has the checksum of the arm64 Bazel only.
+            BAZEL_VER=$(python3 -c 'import json; print(json.load(open("versions.json"))["bazel"].split(":")[0])')
+            curl -fsSL -o /tmp/bazel-x86 "https://github.com/bazelbuild/bazel/releases/download/${BAZEL_VER}/bazel-${BAZEL_VER}-darwin-x86_64"
+            BAZEL_SHA=$(shasum -a 256 /tmp/bazel-x86 | cut -d' ' -f1)
+            python3 - "$BAZEL_VER" "$BAZEL_SHA" <<'PY'
+          import json, sys
+          data = json.load(open("versions.json"))
+          data["bazel"] = sys.argv[1] + ":" + sys.argv[2]
+          json.dump(data, open("versions.json", "w"))
+          print("bazel x86_64:", data["bazel"])
+          PY
+          fi
           python3 build-system/Make/ImportCertificates.py --path build-system/fake-codesigning/certs
           python3 -u build-system/Make/Make.py \
             --cacheDir="$HOME/telegram-bazel-cache" \
