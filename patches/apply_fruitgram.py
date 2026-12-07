@@ -127,7 +127,24 @@ def remove_ios27_api_uses():
         print("WindowContent.swift: iOS 27.1 reservedRegions removed")
 
 
+def limit_build_load():
+    """Free runners have 4 cores / 14 GB: with full parallelism the Swift
+    compiler starves the runner and it loses connection. Build gentler."""
+    bazelrc = root / ".bazelrc"
+    extra = (
+        "\n# Fruitgram: free GitHub runner limits\n"
+        "build --jobs=3\n"
+        "build --local_resources=memory=HOST_RAM*.6\n"
+        "build --local_resources=cpu=HOST_CPUS-1\n"
+        "build --worker_max_instances=SwiftCompile=2\n"
+    )
+    bazelrc.write_text(
+        bazelrc.read_text(encoding="utf-8") + extra, encoding="utf-8")
+    print(".bazelrc: build load limited")
+
+
 write_configuration()
+limit_build_load()
 rename_app()
 skip_profile_expiration_check()
 use_x86_64_tools()
