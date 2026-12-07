@@ -62,5 +62,30 @@ def rename_app():
                         print(f"  {path.name}:{number}: {line.strip()}")
 
 
+def skip_profile_expiration_check():
+    """The fake codesigning profiles are expired; Sideloadly re-signs the
+    app anyway, so turn the rules_apple expiration error into a message."""
+    patched = 0
+    for path in root.rglob("plisttool.py"):
+        text = path.read_text(encoding="utf-8")
+        if "PROFILE_HAS_EXPIRED" not in text:
+            continue
+        new, count = re.subn(
+            r"raise\s+PlistToolError\(\s*(ENTITLEMENTS_PROFILE_HAS_EXPIRED)",
+            r"print(\1",
+            text)
+        if not count:
+            for number, line in enumerate(text.splitlines(), 1):
+                if "EXPIRED" in line or "in the past" in line:
+                    print(f"  {path.relative_to(root)}:{number}: {line.strip()}")
+            continue
+        path.write_text(new, encoding="utf-8")
+        print(f"{path.relative_to(root)}: expiration check off ({count})")
+        patched += count
+    if not patched:
+        sys.exit("plisttool.py expiration check not found")
+
+
 write_configuration()
 rename_app()
+skip_profile_expiration_check()
