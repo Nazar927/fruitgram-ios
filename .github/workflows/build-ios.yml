@@ -1,0 +1,85 @@
+name: Fruitgram iOS
+
+on:
+  workflow_dispatch:
+    inputs:
+      telegram_ref:
+        description: "Telegram-iOS branch, tag or commit"
+        required: false
+        default: "master"
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 300
+
+    steps:
+      - name: Checkout Fruitgram files
+        uses: actions/checkout@v4
+        with:
+          path: fruitgram
+
+      - name: Clone Telegram-iOS
+        run: |
+          set -e
+          git clone --recursive -j8 --shallow-submodules \
+            https://github.com/TelegramMessenger/Telegram-iOS.git \
+            /Users/Shared/telegram-ios
+          cd /Users/Shared/telegram-ios
+          if [ "${{ inputs.telegram_ref }}" != "master" ]; then
+            git fetch --depth 1 origin "${{ inputs.telegram_ref }}"
+            git checkout FETCH_HEAD
+            git submodule update --init --recursive -j8
+          fi
+          git log -1 --oneline
+
+      - name: Select Xcode
+        run: |
+          set -e
+          XCODE_VERSION=$(python3 -c 'import json; print(json.load(open("/Users/Shared/telegram-ios/versions.json"))["xcode"])')
+          echo "Xcode $XCODE_VERSION"
+          sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app/Contents/Developer"
+          xcodebuild -version
+
+      - name: Apply Fruitgram changes
+        env:
+          FG_API_ID: ${{ secrets.FG_API_ID }}
+          FG_API_HASH: ${{ secrets.FG_API_HASH }}
+        run: |
+          set -e
+          if [ -z "$FG_API_ID" ] || [ -z "$FG_API_HASH" ]; then
+            echo "Secrets FG_API_ID / FG_API_HASH are not set"; exit 1
+          fi
+          python3 fruitgram/patches/apply_fruitgram.py /Users/Shared/telegram-ios
+
+      - name: Restore Bazel cache
+        uses: actions/cache@v4
+        with:
+          path: ~/telegram-bazel-cache
+          key: bazel-xcode27-${{ github.run_id }}
+          restore-keys: |
+            bazel-xcode27-
+
+      - name: Build
+        run: |
+          set -e
+          cd /Users/Shared/telegram-ios
+          BUILD_NUMBER=$((100000 + ${{ github.run_number }}))
+          python3 build-system/Make/ImportCertificates.py --path build-system/fake-codesigning/certs
+          python3 -u build-system/Make/Make.py \
+            --cacheDir="$HOME/telegram-bazel-cache" \
+            build \
+            --configurationPath="build-system/fruitgram-configuration.json" \
+            --codesigningInformationPath=build-system/fake-codesigning \
+            --configuration=release_arm64 \
+            --buildNumber="$BUILD_NUMBER"
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp bazel-out/applebin_ios-ios_arm*-opt-ST-*/bin/Telegram/Telegram.ipa "$GITHUB_WORKSPACE/out/Fruitgram.ipa"
+          ls -la "$GITHUB_WORKSPACE/out"
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Fruitgram-ipa
+          path: out/Fruitgram.ipa
+          retention-days: 14
