@@ -143,9 +143,26 @@ def limit_build_load():
     print(".bazelrc: build load limited")
 
 
+def app_group_fallback():
+    """Sideload tools (LiveContainer, free Apple IDs) often give no App
+    Group container; Telegram then stops with "Error 2". Fall back to the
+    app's own Documents folder."""
+    path = root / "submodules" / "TelegramUI" / "Sources" / "AppDelegate.swift"
+    text = path.read_text(encoding="utf-8")
+    old = ("let maybeAppGroupUrl = FileManager.default.containerURL("
+           "forSecurityApplicationGroupIdentifier: appGroupName)")
+    if old not in text:
+        sys.exit("AppDelegate app group line not found")
+    new = (old + " ?? FileManager.default.urls(for: .documentDirectory, "
+           "in: .userDomainMask).first")
+    path.write_text(text.replace(old, new, 1), encoding="utf-8")
+    print("AppDelegate.swift: app group fallback added")
+
+
 write_configuration()
 limit_build_load()
 rename_app()
 skip_profile_expiration_check()
 use_x86_64_tools()
 remove_ios27_api_uses()
+app_group_fallback()
