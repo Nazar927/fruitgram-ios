@@ -6,11 +6,13 @@ on:
       telegram_ref:
         description: "Telegram-iOS branch, tag or commit"
         required: false
-        default: "master"
+        # Telegram-iOS 13.0.1: the last version that needs Xcode 26.6,
+        # which the free macos-26 runner has.
+        default: "14a2ebfc4632055855d49926e31f2b0c6d6e8edc"
 
 jobs:
   build:
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 300
 
     steps:
@@ -22,16 +24,17 @@ jobs:
       - name: Clone Telegram-iOS
         run: |
           set -e
-          git clone --recursive -j8 --shallow-submodules \
-            https://github.com/TelegramMessenger/Telegram-iOS.git \
-            /Users/Shared/telegram-ios
+          REF="${{ inputs.telegram_ref }}"
+          if [ -z "$REF" ]; then REF=14a2ebfc4632055855d49926e31f2b0c6d6e8edc; fi
+          mkdir -p /Users/Shared/telegram-ios
           cd /Users/Shared/telegram-ios
-          if [ "${{ inputs.telegram_ref }}" != "master" ]; then
-            git fetch --depth 1 origin "${{ inputs.telegram_ref }}"
-            git checkout FETCH_HEAD
-            git submodule update --init --recursive -j8
-          fi
+          git init -q
+          git remote add origin https://github.com/TelegramMessenger/Telegram-iOS.git
+          git fetch --depth 1 origin "$REF"
+          git checkout -q FETCH_HEAD
+          git submodule update --init --recursive --depth 1 -j8
           git log -1 --oneline
+          cat versions.json
 
       - name: Select Xcode
         run: |
@@ -56,9 +59,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/telegram-bazel-cache
-          key: bazel-xcode27-${{ github.run_id }}
+          key: bazel-xcode26-${{ github.run_id }}
           restore-keys: |
-            bazel-xcode27-
+            bazel-xcode26-
 
       - name: Build
         run: |
