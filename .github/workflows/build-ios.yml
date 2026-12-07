@@ -43,6 +43,9 @@ jobs:
           echo "Xcode $XCODE_VERSION"
           sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app/Contents/Developer"
           xcodebuild -version
+          # Metal shaders need the separately downloaded Metal Toolchain.
+          sudo xcodebuild -downloadComponent MetalToolchain || xcodebuild -downloadComponent MetalToolchain
+          xcrun metal --version || true
 
       - name: Apply Fruitgram changes
         env:
