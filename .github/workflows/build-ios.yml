@@ -74,7 +74,7 @@ jobs:
           python3 fruitgram/patches/apply_fruitgram.py /Users/Shared/telegram-ios
 
       - name: Restore Bazel cache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: ~/telegram-bazel-cache
           key: bazel-xcode26-${{ github.run_id }}
@@ -110,6 +110,13 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/out"
           cp bazel-out/applebin_ios-ios_arm*-opt-ST-*/bin/Telegram/Telegram.ipa "$GITHUB_WORKSPACE/out/Fruitgram.ipa"
           ls -la "$GITHUB_WORKSPACE/out"
+
+      - name: Save Bazel cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ~/telegram-bazel-cache
+          key: bazel-xcode26-${{ github.run_id }}
 
       - name: Upload IPA
         uses: actions/upload-artifact@v4

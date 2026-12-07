@@ -86,6 +86,36 @@ def skip_profile_expiration_check():
         sys.exit("plisttool.py expiration check not found")
 
 
+def use_x86_64_tools():
+    """Some prebuilt tools are downloaded for arm64 Macs only. On Intel
+    runners switch them to their x86_64 builds (with a fresh checksum)."""
+    import hashlib
+    import platform
+    import urllib.request
+    if platform.machine() != "x86_64":
+        return
+    module = root / "MODULE.bazel"
+    text = module.read_text(encoding="utf-8")
+    pattern = re.compile(
+        r'(name = "wasi_sdk_macos",\s*urls = \[")([^"]+)("\],\s*sha256 = ")'
+        r'([0-9a-f]+)("\,\s*strip_prefix = ")([^"]+)(")')
+    match = pattern.search(text)
+    if not match:
+        print("wasi_sdk_macos not found, skipping")
+        return
+    url = match.group(2).replace("-arm64-macos", "-x86_64-macos")
+    prefix = match.group(6).replace("-arm64-macos", "-x86_64-macos")
+    data = urllib.request.urlopen(url).read()
+    sha = hashlib.sha256(data).hexdigest()
+    text = (text[:match.start()]
+            + match.group(1) + url + match.group(3) + sha + match.group(5)
+            + prefix + match.group(7)
+            + text[match.end():])
+    module.write_text(text, encoding="utf-8")
+    print("wasi_sdk_macos ->", url)
+
+
 write_configuration()
 rename_app()
 skip_profile_expiration_check()
+use_x86_64_tools()
