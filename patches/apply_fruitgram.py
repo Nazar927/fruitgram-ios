@@ -115,7 +115,20 @@ def use_x86_64_tools():
     print("wasi_sdk_macos ->", url)
 
 
+def remove_ios27_api_uses():
+    """Telegram-iOS 13.0.1 already calls one iOS 27.1 API that the
+    Xcode 26.6 SDK does not have (fold area on multi-display devices)."""
+    path = root / "submodules" / "Display" / "Source" / "WindowContent.swift"
+    text = path.read_text(encoding="utf-8")
+    old = ("return self.eventView.reservedRegions(kind: .division)"
+           ".first(where: \\.isActive)?.frame")
+    if old in text:
+        path.write_text(text.replace(old, "return nil"), encoding="utf-8")
+        print("WindowContent.swift: iOS 27.1 reservedRegions removed")
+
+
 write_configuration()
 rename_app()
 skip_profile_expiration_check()
 use_x86_64_tools()
+remove_ios27_api_uses()
