@@ -44,8 +44,23 @@ jobs:
           sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app/Contents/Developer"
           xcodebuild -version
           # Metal shaders need the separately downloaded Metal Toolchain.
-          sudo xcodebuild -downloadComponent MetalToolchain || xcodebuild -downloadComponent MetalToolchain
-          xcrun metal --version || true
+          if ! xcrun metal --version >/dev/null 2>&1; then
+            rm -rf /tmp/mt
+            xcodebuild -downloadComponent MetalToolchain -exportPath /tmp/mt
+            BUNDLE=$(ls -d /tmp/mt/*.exportedBundle | head -1)
+            echo "bundle: $BUNDLE"
+            cat "$BUNDLE/ExportMetadata.plist" || true
+            XCODE_BUILD=$(xcodebuild -version | awk '/Build version/ {print $3}')
+            TOOL_BUILD=$(basename "$BUNDLE" .exportedBundle | sed 's/^MetalToolchain-//')
+            echo "xcode build $XCODE_BUILD, toolchain build $TOOL_BUILD"
+            xcodebuild -importComponent metalToolchain -importPath "$BUNDLE" || true
+            if ! xcrun metal --version >/dev/null 2>&1 && [ "$XCODE_BUILD" != "$TOOL_BUILD" ]; then
+              # Known runner issue: the toolchain build differs from Xcode's.
+              sed -i '' -e "s/$TOOL_BUILD/$XCODE_BUILD/g" "$BUNDLE/ExportMetadata.plist"
+              xcodebuild -importComponent metalToolchain -importPath "$BUNDLE"
+            fi
+          fi
+          xcrun metal --version
 
       - name: Apply Fruitgram changes
         env:
