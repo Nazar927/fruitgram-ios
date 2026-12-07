@@ -108,7 +108,8 @@ jobs:
             --configuration=release_arm64 \
             --buildNumber="$BUILD_NUMBER"
           mkdir -p "$GITHUB_WORKSPACE/out"
-          cp bazel-out/applebin_ios-ios_arm*-opt-ST-*/bin/Telegram/Telegram.ipa "$GITHUB_WORKSPACE/out/Fruitgram.ipa"
+          IPA=$(ls bazel-bin/Telegram/Telegram.ipa 2>/dev/null || ls bazel-out/*/bin/Telegram/Telegram.ipa | head -1)
+          cp "$IPA" "$GITHUB_WORKSPACE/out/Fruitgram.ipa"
           ls -la "$GITHUB_WORKSPACE/out"
 
       - name: Save Bazel cache
