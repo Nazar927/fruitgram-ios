@@ -14,6 +14,9 @@ permissions:
   contents: write
   actions: read
 
+env:
+  TEST_KEY: "1234567:0123456789abcdef0123456789abcdef"
+
 jobs:
   plain:
     runs-on: macos-latest

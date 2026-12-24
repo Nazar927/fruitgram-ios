@@ -8,6 +8,7 @@ OUT="${OUT:-out}"; mkdir -p "$OUT"
 if [ -n "$INJECT" ]; then
   export SIMCTL_CHILD_DYLD_INSERT_LIBRARIES=/tmp/fg-inject.dylib
   export SIMCTL_CHILD_FG_REPORT="$PWD/$OUT/$LABEL-crash.txt"
+  export SIMCTL_CHILD_FG_KEY="$TEST_KEY"
   [ -n "$PRESS" ] && export SIMCTL_CHILD_FG_PRESS_START=1
 fi
 LINE=$(xcrun simctl launch booted "$BUNDLE" "$@" 2>&1)
@@ -20,6 +21,7 @@ for i in $(seq 1 "$SECONDS_TO_LIVE"); do
 done
 xcrun simctl io booted screenshot "$OUT/$LABEL-final.png" >/dev/null 2>&1
 [ -z "$DIED" ] && echo "[$LABEL] RESULT: ALIVE after ${SECONDS_TO_LIVE}s"
+cat "$OUT/$LABEL-crash.txt.key" 2>/dev/null
 if [ -f "$OUT/$LABEL-crash.txt" ]; then echo "--- crash report"; cat "$OUT/$LABEL-crash.txt"; fi
 [ -n "$PREFS" ] && plutil -extract error raw "$PREFS" 2>/dev/null | grep -v "No value" | head -30
 [ -n "$PID" ] && xcrun simctl terminate booted "$BUNDLE" >/dev/null 2>&1

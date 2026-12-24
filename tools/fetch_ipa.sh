@@ -8,5 +8,8 @@ else
   mkdir -p ipa
   gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$ID" > ipa/app.ipa
 fi
-unzip -q ipa/*.ipa
+# A made-up key goes the same way as the real one on the owner's computer.
+echo "$TEST_KEY" > test-key.txt
+python3 "$(dirname "$0")/add_key.py" ipa/*.ipa ipa-with-key.ipa test-key.txt
+unzip -q ipa-with-key.ipa
 ls Payload
