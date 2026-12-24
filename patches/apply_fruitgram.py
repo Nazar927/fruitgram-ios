@@ -276,10 +276,11 @@ def readable_documents():
 
 APP_DELEGATE_HELPERS = """
 /// Folder for accounts and messages. Normally the App Group container. When the
-/// signature gives no access to it, a private folder of the app itself.
+/// signature gives no access to it, a private folder of the app itself. The same
+/// in LiveContainer: there one group folder would be shared by all copies.
 private func fruitgramDataUrl(appGroupName: String) -> URL? {
     let fileManager = FileManager.default
-    if let url = fileManager.containerURL(forSecurityApplicationGroupIdentifier: appGroupName) {
+    if getenv("LC_HOME_PATH") == nil, let url = fileManager.containerURL(forSecurityApplicationGroupIdentifier: appGroupName) {
         let probe = url.appendingPathComponent(".fruitgram-probe")
         if (try? Data([1]).write(to: probe)) != nil {
             let _ = try? fileManager.removeItem(at: probe)
