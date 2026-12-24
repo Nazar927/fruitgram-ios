@@ -1,10 +1,8 @@
 """Applies Fruitgram changes to a Telegram-iOS checkout.
 
 Usage: python3 apply_fruitgram.py /path/to/telegram-ios
-Needs env FG_API_ID and FG_API_HASH (GitHub secrets). Never prints them.
 """
 import json
-import os
 import re
 import sys
 from pathlib import Path
@@ -14,17 +12,36 @@ APP_NAME = "Fruitgram"
 root = Path(sys.argv[1])
 
 
+def edit(relative, *changes):
+    """Replaces exact pieces of a source file; stops the build when a piece is
+    missing, so a Telegram update can never silently drop a fix."""
+    path = root / relative
+    text = path.read_text(encoding="utf-8")
+    for old, new, count in changes:
+        found = text.count(old)
+        if found != count:
+            sys.exit(f"{relative}: expected {count} of {old[:70]!r}, found {found}")
+        text = text.replace(old, new)
+    path.write_text(text, encoding="utf-8")
+    print(f"{relative}: {len(changes)} change(s)")
+
+
 def write_configuration():
     source = root / "build-system" / "appstore-configuration.json"
     config = json.loads(source.read_text(encoding="utf-8"))
-    config["api_id"] = os.environ["FG_API_ID"].strip()
-    config["api_hash"] = os.environ["FG_API_HASH"].strip()
-    # Keep bundle_id / team_id: they must match the fake codesigning
-    # profiles. Sideloadly re-signs the app with your own Apple ID later.
+    # This repository is public, so the build never sees the real API key.
+    # tools/add_key.py puts it into the finished app on the owner's computer.
+    config["api_id"] = "9999999"
+    config["api_hash"] = "0" * 32
+    # Paid Apple permissions. Without them iOS stops the app on the first call,
+    # and sideloaded apps (AltStore, LiveContainer) never have them.
+    config["enable_siri"] = False
+    config["enable_icloud"] = False
+    # bundle_id / team_id must match the fake codesigning profiles; the final
+    # id is set in tools/package_ipa.py.
     target = root / "build-system" / "fruitgram-configuration.json"
     target.write_text(json.dumps(config, indent=2), encoding="utf-8")
-    print("configuration written:", target.name,
-          "(bundle_id kept:", config.get("bundle_id"), ")")
+    print("configuration written:", target.name, "(no API key, no iCloud, no Siri)")
 
 
 def rename_app():
@@ -51,6 +68,21 @@ def rename_app():
         if count:
             path.write_text(new, encoding="utf-8")
             changed += count
+    # Permission dialogs ("Telegram needs access to...") and the bundle name.
+    build = root / "Telegram" / "BUILD"
+    text = build.read_text(encoding="utf-8")
+    usage = re.compile(r"(<key>NS\w+UsageDescription</key>\s*<string>)([^<]*)(</string>)")
+    text = usage.sub(lambda m: m.group(1) + m.group(2).replace("Telegram", APP_NAME) + m.group(3), text)
+    text = re.sub(r"(<key>CFBundleName</key>\s*<string>)Telegram(</string>)",
+                  r"\g<1>" + APP_NAME + r"\g<2>", text)
+    build.write_text(text, encoding="utf-8")
+    for path in (root / "Telegram").rglob("InfoPlist.strings"):
+        lines = path.read_text(encoding="utf-8").split("\n")
+        for index, line in enumerate(lines):
+            if "UsageDescription" in line and "=" in line:
+                key, value = line.split("=", 1)
+                lines[index] = key + "=" + value.replace("Telegram", APP_NAME)
+        path.write_text("\n".join(lines), encoding="utf-8")
     print("display name replacements:", changed)
     if not changed:
         # Show where the name lives so the next version can patch it.
@@ -137,26 +169,202 @@ def limit_build_load():
         "build --local_resources=memory=HOST_RAM*.6\n"
         "build --local_resources=cpu=HOST_CPUS-1\n"
         "build --worker_max_instances=SwiftCompile=2\n"
+        # Sideloaded apps cannot use extensions: a free Apple ID allows 10 app
+        # ids a week (each extension takes one), LiveContainer has none at all.
+        "build --//Telegram:disableExtensions\n"
     )
     bazelrc.write_text(
         bazelrc.read_text(encoding="utf-8") + extra, encoding="utf-8")
     print(".bazelrc: build load limited")
 
 
-def app_group_fallback():
-    """Sideload tools (LiveContainer, free Apple IDs) often give no App
-    Group container; Telegram then stops with "Error 2". Fall back to the
-    app's own Documents folder."""
-    path = root / "submodules" / "TelegramUI" / "Sources" / "AppDelegate.swift"
-    text = path.read_text(encoding="utf-8")
-    old = ("let maybeAppGroupUrl = FileManager.default.containerURL("
-           "forSecurityApplicationGroupIdentifier: appGroupName)")
-    if old not in text:
-        sys.exit("AppDelegate app group line not found")
-    new = (old + " ?? FileManager.default.urls(for: .documentDirectory, "
-           "in: .userDomainMask).first")
-    path.write_text(text.replace(old, new, 1), encoding="utf-8")
-    print("AppDelegate.swift: app group fallback added")
+def launch_without_apple_permissions():
+    """Everything the app needs to start in AltStore, SideStore, Sideloadly,
+    LiveContainer and with any other signature."""
+    # Entry point with a crash report the user can read on the phone.
+    main = Path(__file__).with_name("main.m").read_text(encoding="utf-8")
+    (root / "Telegram" / "Telegram-iOS" / "main.m").write_text(main, encoding="utf-8")
+    print("main.m: crash report added")
+
+    edit("submodules/TelegramUI/Sources/AppDelegate.swift",
+         ("private let handleVoipNotifications = false\n",
+          "private let handleVoipNotifications = false\n" + APP_DELEGATE_HELPERS, 1),
+         ("let maybeAppGroupUrl = FileManager.default.containerURL("
+          "forSecurityApplicationGroupIdentifier: appGroupName)",
+          "let maybeAppGroupUrl = fruitgramDataUrl(appGroupName: appGroupName)", 1),
+         # The app used to read its own signature and send the name from the
+         # certificate (for a sideloaded app: the user's Apple ID) to the server.
+         ("let signatureDict = BuildConfigExtra.signatureDict()",
+          "let signatureDict: [AnyHashable: Any] = [:]", 1),
+         ("""}, requestSiriAuthorization: { completion in
+            if #available(iOS 10, *) {""",
+          """}, requestSiriAuthorization: { completion in
+            if !buildConfig.isSiriEnabled {
+                completion(false)
+            } else if #available(iOS 10, *) {""", 1),
+         # Only app extensions need a shared container for uploads.
+         ("        configuration.sharedContainerIdentifier = appGroupName\n", "", 1),
+         ("""        let baseAppBundleId = Bundle.main.bundleIdentifier!
+        let appGroupName = "group.\\(baseAppBundleId)"
+
+        let configuration = URLSessionConfiguration""",
+          """        let configuration = URLSessionConfiguration""", 1),
+         ("""        if #available(iOS 13.0, *) {
+            let cleanupTaskId = "\\(baseAppBundleId).cleanup"
+""",
+          """        if #available(iOS 13.0, *), fruitgramCanUseBackgroundTask("\\(baseAppBundleId).cleanup") {
+            let cleanupTaskId = "\\(baseAppBundleId).cleanup"
+""", 1))
+
+    guard_task = """
+        guard fruitgramCanUseBackgroundTask(uploadTaskId) else {
+            return
+        }
+"""
+    message = 'let uploadTaskId = "\\(baseAppBundleId).upload.message\\(self.nextBackgroundProcessingTaskId)"\n'
+    story = 'let uploadTaskId = "\\(baseAppBundleId).upload.story\\(self.nextBackgroundStoryProcessingTaskId)"\n'
+    edit("submodules/TelegramUI/Sources/SharedWakeupManager.swift",
+         (message, message + guard_task.lstrip("\n"), 1),
+         (story, story + guard_task.lstrip("\n"), 1))
+
+    # iCloud key-value storage needs a paid permission too.
+    edit("submodules/TelegramCore/Sources/Authorization.swift",
+         ("        NSUbiquitousKeyValueStore.default.synchronize()\n", "", 1),
+         ("NSUbiquitousKeyValueStore.default", "UserDefaults.standard", 3))
+
+    # The passcode lives in a keychain group that some signatures do not have.
+    edit("submodules/PasscodeCore/Sources/Passcode.swift",
+         ("""        query[kSecAttrAccessGroup as String] = try account.hasPrefix("biometric.") ? self.environment.privateAccessGroup() : self.environment.sharedAccessGroup()
+""",
+          """        if account.hasPrefix("biometric.") {
+            query[kSecAttrAccessGroup as String] = try self.environment.privateAccessGroup()
+        } else {
+            let group = try self.environment.sharedAccessGroup()
+            if FruitgramKeychainGroups.shared.isAvailable(group) {
+                query[kSecAttrAccessGroup as String] = group
+            }
+        }
+""", 1),
+         ("protocol PasscodeStorage {\n", KEYCHAIN_HELPER + "protocol PasscodeStorage {\n", 1))
+
+
+def key_from_file():
+    """Reads the API key from fg.dat, which is added to the finished app."""
+    edit("submodules/BuildConfig/Sources/BuildConfig.m",
+         ("@interface BuildConfig () {\n", KEY_LOADER + "@interface BuildConfig () {\n", 1),
+         ("""        _apiId = APP_CONFIG_API_ID;
+        _apiHash = @(APP_CONFIG_API_HASH);
+""",
+          """        _apiId = APP_CONFIG_API_ID;
+        _apiHash = @(APP_CONFIG_API_HASH);
+        fruitgramReadKey(&_apiId, &_apiHash);
+""", 1))
+
+
+def readable_documents():
+    """Lets the user take the crash report from the Files app."""
+    edit("Telegram/BUILD",
+         ("""    <key>UIFileSharingEnabled</key>
+    <false/>
+""",
+          """    <key>UIFileSharingEnabled</key>
+    <true/>
+    <key>LSSupportsOpeningDocumentsInPlace</key>
+    <true/>
+""", 1))
+
+
+APP_DELEGATE_HELPERS = """
+/// Folder for accounts and messages. Normally the App Group container. When the
+/// signature gives no access to it, a private folder of the app itself.
+private func fruitgramDataUrl(appGroupName: String) -> URL? {
+    let fileManager = FileManager.default
+    if let url = fileManager.containerURL(forSecurityApplicationGroupIdentifier: appGroupName) {
+        let probe = url.appendingPathComponent(".fruitgram-probe")
+        if (try? Data([1]).write(to: probe)) != nil {
+            let _ = try? fileManager.removeItem(at: probe)
+            return url
+        }
+    }
+    guard let support = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
+        return nil
+    }
+    let url = support.appendingPathComponent("Fruitgram", isDirectory: true)
+    let _ = try? fileManager.createDirectory(at: url, withIntermediateDirectories: true, attributes: nil)
+    return url
+}
+
+/// iOS accepts a background task only when Info.plist declares it for the
+/// current bundle id. Sideloading tools change that id, and inside LiveContainer
+/// the system checks LiveContainer's own list.
+func fruitgramCanUseBackgroundTask(_ identifier: String) -> Bool {
+    if getenv("LC_HOME_PATH") != nil {
+        return false
+    }
+    guard let declared = Bundle.main.infoDictionary?["BGTaskSchedulerPermittedIdentifiers"] as? [String] else {
+        return false
+    }
+    return declared.contains(where: { item in
+        if item.hasSuffix("*") {
+            return identifier.hasPrefix(String(item.dropLast()))
+        } else {
+            return item == identifier
+        }
+    })
+}
+"""
+
+KEYCHAIN_HELPER = """#if !os(macOS)
+/// Remembers which keychain groups the current signature may use.
+private final class FruitgramKeychainGroups: @unchecked Sendable {
+    static let shared = FruitgramKeychainGroups()
+
+    private let lock = NSLock()
+    private var known: [String: Bool] = [:]
+
+    func isAvailable(_ group: String) -> Bool {
+        self.lock.lock()
+        defer { self.lock.unlock() }
+        if let value = self.known[group] {
+            return value
+        }
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "org.fruitgram.probe",
+            kSecAttrAccount as String: "probe",
+            kSecAttrAccessGroup as String: group
+        ]
+        let value = SecItemCopyMatching(query as CFDictionary, nil) != errSecMissingEntitlement
+        self.known[group] = value
+        return value
+    }
+}
+#endif
+
+"""
+
+KEY_LOADER = """// fg.dat: "FGK1", then "<api id>:<api hash>" mixed with a fixed pattern.
+static void fruitgramReadKey(int32_t *apiId, NSString * __strong *apiHash) {
+    NSString *path = [[NSBundle mainBundle] pathForResource:@"fg" ofType:@"dat"];
+    NSData *data = path == nil ? nil : [NSData dataWithContentsOfFile:path];
+    if (data.length < 8 || memcmp(data.bytes, "FGK1", 4) != 0) {
+        NSLog(@"Fruitgram: API key file is missing");
+        return;
+    }
+    NSMutableData *plain = [[data subdataWithRange:NSMakeRange(4, data.length - 4)] mutableCopy];
+    uint8_t *bytes = (uint8_t *)plain.mutableBytes;
+    for (NSUInteger i = 0; i < plain.length; i++) {
+        bytes[i] ^= (uint8_t)(0x5a + i * 31);
+    }
+    NSString *text = [[NSString alloc] initWithData:plain encoding:NSUTF8StringEncoding];
+    NSArray<NSString *> *parts = [text componentsSeparatedByString:@":"];
+    if (parts.count == 2 && parts[0].intValue > 0 && parts[1].length == 32) {
+        *apiId = parts[0].intValue;
+        *apiHash = parts[1];
+    }
+}
+
+"""
 
 
 write_configuration()
@@ -165,4 +373,6 @@ rename_app()
 skip_profile_expiration_check()
 use_x86_64_tools()
 remove_ios27_api_uses()
-app_group_fallback()
+launch_without_apple_permissions()
+key_from_file()
+readable_documents()

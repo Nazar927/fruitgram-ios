@@ -13,7 +13,7 @@ on:
 jobs:
   build:
     runs-on: macos-26-intel
-    timeout-minutes: 300
+    timeout-minutes: 350
 
     steps:
       - name: Checkout Fruitgram files
@@ -63,15 +63,10 @@ jobs:
           xcrun metal --version
 
       - name: Apply Fruitgram changes
-        env:
-          FG_API_ID: ${{ secrets.FG_API_ID }}
-          FG_API_HASH: ${{ secrets.FG_API_HASH }}
         run: |
           set -e
-          if [ -z "$FG_API_ID" ] || [ -z "$FG_API_HASH" ]; then
-            echo "Secrets FG_API_ID / FG_API_HASH are not set"; exit 1
-          fi
           python3 fruitgram/patches/apply_fruitgram.py /Users/Shared/telegram-ios
+          bash fruitgram/tools/check_patches.sh /Users/Shared/telegram-ios
 
       - name: Restore Bazel cache
         uses: actions/cache/restore@v4
@@ -108,9 +103,11 @@ jobs:
             --configuration=release_arm64 \
             --buildNumber="$BUILD_NUMBER"
           mkdir -p "$GITHUB_WORKSPACE/out"
-          IPA=$(ls bazel-bin/Telegram/Telegram.ipa 2>/dev/null || ls bazel-out/*/bin/Telegram/Telegram.ipa | head -1)
-          cp "$IPA" "$GITHUB_WORKSPACE/out/Fruitgram.ipa"
-          ls -la "$GITHUB_WORKSPACE/out"
+          python3 "$GITHUB_WORKSPACE/fruitgram/tools/package_ipa.py" \
+            bazel-bin/Telegram/Telegram.ipa "$GITHUB_WORKSPACE/out/Fruitgram.ipa"
+          # Symbols turn addresses from a crash report into names of functions.
+          mkdir -p "$GITHUB_WORKSPACE/symbols"
+          cp -RL bazel-bin/Telegram/*.dSYM "$GITHUB_WORKSPACE/symbols/" || true
 
       - name: Save Bazel cache
         if: always()
@@ -124,4 +121,11 @@ jobs:
         with:
           name: Fruitgram-ipa
           path: out/Fruitgram.ipa
+          retention-days: 14
+
+      - name: Upload symbols
+        uses: actions/upload-artifact@v4
+        with:
+          name: Fruitgram-symbols
+          path: symbols
           retention-days: 14
