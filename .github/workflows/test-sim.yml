@@ -1,0 +1,48 @@
+name: Test in simulator
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: "Run id of a build to test (its Fruitgram-ipa artifact)"
+        required: false
+      draft_asset:
+        description: "Or: file name in a draft release"
+        required: false
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  plain:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get the app
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.build_run_id }}
+          ASSET: ${{ inputs.draft_asset }}
+        run: bash tools/fetch_ipa.sh
+      - name: Boot simulator
+        run: bash tools/sim_boot.sh
+      - name: Run without any Apple permissions
+        run: |
+          python3 tools/to_simulator.py Payload/*.app
+          rm -rf Payload/*.app/PlugIns
+          for f in Payload/*.app/Frameworks/*; do codesign -f -s - "$f" 2>/dev/null; done
+          codesign -f -s - Payload/*.app
+          APP=$(ls -d Payload/*.app | head -1)
+          ID=$(/usr/libexec/PlistBuddy -c "Print CFBundleIdentifier" "$APP/Info.plist")
+          xcrun simctl install booted "$APP"
+          bash tools/sim_run.sh "$ID" first 45
+          bash tools/sim_run.sh "$ID" second 20
+      - name: Keep results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sim-results
+          path: out
+          retention-days: 3
