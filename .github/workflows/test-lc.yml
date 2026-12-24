@@ -185,7 +185,7 @@ jobs:
           set +e
           xcrun simctl install booted Control.app
           bash tools/sim_run.sh app.fruitgram.control control-2-crash 5 -crash exception
-          bash tools/sim_run.sh app.fruitgram.control control-3-report 6
+          bash tools/sim_run.sh app.fruitgram.control control-3-report 15
           true
       - name: Result
         if: always() && inputs.script == ''
