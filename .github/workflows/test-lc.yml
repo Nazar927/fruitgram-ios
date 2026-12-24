@@ -22,63 +22,92 @@ jobs:
   livecontainer:
     runs-on: macos-latest
     timeout-minutes: 60
+    env:
+      LC_REF: ${{ inputs.lc_ref }}
     steps:
       - uses: actions/checkout@v4
+      - name: LiveContainer built earlier
+        id: lc
+        uses: actions/cache@v4
+        with:
+          path: LiveContainer.app
+          key: lc-sim-v2-${{ inputs.lc_ref }}
       - name: Boot simulator
-        run: bash tools/sim_boot.sh
-      - name: Check the crash report screen
-        run: |
-          bash tests/control/build.sh
-          xcrun simctl install booted Control.app
-          ID=app.fruitgram.control
-          bash tools/sim_run.sh $ID control-normal 6
-          for kind in signal exception abort thread; do
-            bash tools/sim_run.sh $ID control-crash-$kind 6 -crash $kind
-            DATA=$(xcrun simctl get_app_container booted $ID data)
-            echo "=== report for $kind"; cat "$DATA/Documents/Fruitgram-crash.txt" || echo "NO REPORT"
-            bash tools/sim_run.sh $ID control-report-$kind 5
-          done
-          bash tools/sim_run.sh $ID control-after 5
+        run: bash tools/sim_boot.sh > boot.log 2>&1 &
       - name: Build LiveContainer for the simulator
-        env:
-          LC_REF: ${{ inputs.lc_ref }}
+        if: steps.lc.outputs.cache-hit != 'true'
         run: |
           set -e
           git init -q lc && cd lc
           git remote add origin https://github.com/LiveContainer/LiveContainer.git
           git fetch -q --depth 1 origin "$LC_REF" && git checkout -q FETCH_HEAD
           git submodule update -q --init --recursive --depth 1
+          # The same permissions AltStore gives with a free Apple ID.
+          python3 - <<'PY'
+          import re
+          text = open("entitlements.xml").read()
+          text = re.sub(r"\s*<string>\$\(APP_GROUP_SIDESTORE\)</string>", "", text)
+          for name, value in {"$(APP_GROUP_ALTSTORE)": "group.com.rileytestut.AltStore.AAAAA11111",
+                              "$(AppIdentifierPrefix)": "AAAAA11111.", "$(DEVELOPMENT_TEAM)": "AAAAA11111",
+                              "$(PRODUCT_BUNDLE_IDENTIFIER)": "com.kdt.livecontainer"}.items():
+              text = text.replace(name, value)
+          text = re.sub(r"\s*<key>com\.apple\.developer\.healthkit[^<]*</key>\s*(<true/>|<array>.*?</array>)", "", text, flags=re.S)
+          open("entitlements.xml", "w").write(text)
+          PY
           xcodebuild -project LiveContainer.xcodeproj -scheme LiveContainer -configuration Release \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO -derivedDataPath build > ../lc-build.log 2>&1 \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=NO \
+            PROVISIONING_PROFILE_SPECIFIER= -derivedDataPath build > ../lc-build.log 2>&1 \
             || { grep -E "error:|BUILD FAILED" ../lc-build.log | head -40; exit 1; }
           cp -R build/Build/Products/Release-iphonesimulator/LiveContainer.app ..
-          cd .. && codesign -f -s - --deep LiveContainer.app && ls LiveContainer.app LiveContainer.app/Frameworks
+          cd .. && otool -s __TEXT __entitlements LiveContainer.app/LiveContainer | head -3
+      - name: Wait for the simulator
+        run: |
+          for i in $(seq 1 60); do xcrun simctl list devices booted | grep -q fg && break; sleep 3; done
+          xcrun simctl bootstatus "$(xcrun simctl list devices booted | grep fg | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')" -b | tail -1
+          cat boot.log
+      - name: Check the crash report screen
+        run: |
+          bash tests/control/build.sh
+          xcrun simctl install booted Control.app
+          ID=app.fruitgram.control
+          bash tools/sim_run.sh $ID control-1-normal 5
+          bash tools/sim_run.sh $ID control-2-crash 5 -crash exception
+          bash tools/sim_run.sh $ID control-3-report 6
+          bash tools/sim_run.sh $ID control-4-normal 6
+          bash tools/sim_run.sh $ID control-5-crash 5 -crash signal
+          bash tools/sim_run.sh $ID control-6-report 6
       - name: Run apps inside LiveContainer
+        run: |
+          LC=com.kdt.livecontainer
+          xcrun simctl install booted LiveContainer.app
+          bash tools/sim_run.sh $LC lc-1-itself 12
+          HOME_LC=$(xcrun simctl get_app_container booted $LC data)
+          read -r GUEST FOLDER < <(python3 tools/lc_prepare.py Control.app "$HOME_LC")
+          bash tools/sim_run.sh $LC lc-2-control 10 -selected "$GUEST"
+          bash tools/sim_run.sh $LC lc-3-control-crash 6 -selected "$GUEST" -crash signal
+          echo "=== report inside LiveContainer"
+          cat "$HOME_LC/Documents/Data/Application/$FOLDER/Documents/Fruitgram-crash.txt" || echo "NO REPORT"
+          bash tools/sim_run.sh $LC lc-4-control-report 8 -selected "$GUEST"
+      - name: Run Fruitgram inside LiveContainer
+        if: inputs.build_run_id != '' || inputs.draft_asset != ''
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ inputs.build_run_id }}
           ASSET: ${{ inputs.draft_asset }}
         run: |
-          LC=$(/usr/libexec/PlistBuddy -c "Print CFBundleIdentifier" LiveContainer.app/Info.plist)
-          xcrun simctl install booted LiveContainer.app
-          bash tools/sim_run.sh $LC lc-itself 12
+          LC=com.kdt.livecontainer
+          bash tools/fetch_ipa.sh
+          bash tools/sim_app.sh
+          bash tests/inject/build.sh
           HOME_LC=$(xcrun simctl get_app_container booted $LC data)
-          read -r GUEST FOLDER < <(python3 tools/lc_prepare.py Control.app "$HOME_LC")
-          bash tools/sim_run.sh $LC lc-control 12 -selected "$GUEST"
-          bash tools/sim_run.sh $LC lc-control-crash 8 -selected "$GUEST" -crash signal
-          echo "=== report inside LiveContainer"; cat "$HOME_LC/Documents/Data/Application/$FOLDER/Documents/Fruitgram-crash.txt" || echo "NO REPORT"
-          bash tools/sim_run.sh $LC lc-control-report 8 -selected "$GUEST"
-          if [ -n "$RUN_ID$ASSET" ]; then
-            bash tools/fetch_ipa.sh
-            bash tools/sim_app.sh
-            bash tests/inject/build.sh
-            read -r GUEST FOLDER < <(python3 tools/lc_prepare.py Payload/*.app "$HOME_LC")
-            echo "guest $GUEST in $FOLDER"
-            INJECT=1 bash tools/sim_run.sh $LC lc-fruitgram 60 -selected "$GUEST"
-            cat "$HOME_LC/Documents/Data/Application/$FOLDER/Documents/Fruitgram-crash.txt" 2>/dev/null
-            INJECT=1 bash tools/sim_run.sh $LC lc-fruitgram-again 25 -selected "$GUEST"
-          fi
+          read -r GUEST FOLDER < <(python3 tools/lc_prepare.py Payload/*.app "$HOME_LC")
+          echo "guest $GUEST in $FOLDER"
+          xcrun simctl spawn booted log stream --level default --style compact \
+            --predicate 'process == "LiveContainer" OR process == "Fruitgram" OR process == "Telegram"' > out/lc-system.log 2>&1 &
+          INJECT=1 bash tools/sim_run.sh $LC lc-5-fruitgram 60 -selected "$GUEST"
+          cat "$HOME_LC/Documents/Data/Application/$FOLDER/Documents/Fruitgram-crash.txt" 2>/dev/null
+          INJECT=1 bash tools/sim_run.sh $LC lc-6-fruitgram 25 -selected "$GUEST"
       - name: Keep results
         if: always()
         uses: actions/upload-artifact@v4

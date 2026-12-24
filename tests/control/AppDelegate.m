@@ -7,11 +7,14 @@
 @implementation Application
 @end
 
-@interface ControlSceneDelegate : UIResponder <UIWindowSceneDelegate>
+@interface SceneDelegate : UIResponder <UIWindowSceneDelegate>
 @property (nonatomic, strong) UIWindow *window;
 @end
-@implementation ControlSceneDelegate
+@implementation SceneDelegate
 - (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)options {
+    if (![[UIApplication sharedApplication].delegate isKindOfClass:NSClassFromString(@"AppDelegate")]) {
+        return;
+    }
     self.window = [[UIWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
     UIViewController *controller = [[UIViewController alloc] init];
     controller.view.backgroundColor = [UIColor systemGreenColor];
@@ -48,7 +51,7 @@
 }
 - (UISceneConfiguration *)application:(UIApplication *)application configurationForConnectingSceneSession:(UISceneSession *)session options:(UISceneConnectionOptions *)options {
     UISceneConfiguration *configuration = [[UISceneConfiguration alloc] initWithName:@"Default Configuration" sessionRole:session.role];
-    configuration.delegateClass = [ControlSceneDelegate class];
+    configuration.delegateClass = [SceneDelegate class];
     return configuration;
 }
 @end

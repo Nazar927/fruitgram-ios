@@ -340,35 +340,38 @@ static NSString *fgPendingReport;
 
 @end
 
-@interface FGReportSceneDelegate : UIResponder <UIWindowSceneDelegate>
-@property (nonatomic, strong) UIWindow *window;
-@end
-
-@implementation FGReportSceneDelegate
-
-- (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)connectionOptions {
-    if (![scene isKindOfClass:[UIWindowScene class]]) {
-        return;
-    }
-    self.window = [[UIWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
-    self.window.rootViewController = [[FGReportController alloc] init];
-    [self.window makeKeyAndVisible];
-}
-
-@end
-
+// iOS remembers the window of the last launch together with its delegate class,
+// so the report cannot count on getting a scene of its own. It takes whichever
+// scene appears, and never registers another delegate: the next normal launch
+// must find everything as the app itself left it.
 @interface FGReportAppDelegate : UIResponder <UIApplicationDelegate>
+@property (nonatomic, strong) UIWindow *reportWindow;
 @end
 
 @implementation FGReportAppDelegate
 
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)launchOptions {
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(sceneAppeared:) name:UISceneWillConnectNotification object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(sceneAppeared:) name:UISceneDidActivateNotification object:nil];
     return YES;
 }
 
+- (void)sceneAppeared:(NSNotification *)notification {
+    UIWindowScene *scene = (UIWindowScene *)notification.object;
+    if (self.reportWindow != nil || ![scene isKindOfClass:[UIWindowScene class]]
+        || ![scene.session.role isEqualToString:UIWindowSceneSessionRoleApplication]) {
+        return;
+    }
+    self.reportWindow = [[UIWindow alloc] initWithWindowScene:scene];
+    self.reportWindow.windowLevel = UIWindowLevelAlert;
+    self.reportWindow.rootViewController = [[FGReportController alloc] init];
+    [self.reportWindow makeKeyAndVisible];
+}
+
 - (UISceneConfiguration *)application:(UIApplication *)application configurationForConnectingSceneSession:(UISceneSession *)session options:(UISceneConnectionOptions *)options {
-    UISceneConfiguration *configuration = [[UISceneConfiguration alloc] initWithName:@"FruitgramReport" sessionRole:session.role];
-    configuration.delegateClass = [FGReportSceneDelegate class];
+    // Same name and class as in AppDelegate.swift.
+    UISceneConfiguration *configuration = [[UISceneConfiguration alloc] initWithName:@"Default Configuration" sessionRole:session.role];
+    configuration.delegateClass = NSClassFromString(@"SceneDelegate");
     return configuration;
 }
 
