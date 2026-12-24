@@ -31,7 +31,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: LiveContainer.app
-          key: lc-sim-v2-${{ inputs.lc_ref }}
+          key: lc-sim-v3-${{ inputs.lc_ref }}
       - name: Boot simulator
         run: bash tools/sim_boot.sh > boot.log 2>&1 &
       - name: Build LiveContainer for the simulator
@@ -53,6 +53,12 @@ jobs:
               text = text.replace(name, value)
           text = re.sub(r"\s*<key>com\.apple\.developer\.healthkit[^<]*</key>\s*(<true/>|<array>.*?</array>)", "", text, flags=re.S)
           open("entitlements.xml", "w").write(text)
+          # Simulator-only step: rewrites the system loader so that phone binaries
+          # load. Not allowed on these Macs and not needed: ours are converted.
+          path = "LiveContainer/Tweaks/Dyld.m"
+          text = open(path).read()
+          assert text.count("    DyldHookLoadableIntoProcess();\n") == 1
+          open(path, "w").write(text.replace("    DyldHookLoadableIntoProcess();\n", ""))
           PY
           xcodebuild -project LiveContainer.xcodeproj -scheme LiveContainer -configuration Release \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \

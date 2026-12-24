@@ -4,6 +4,7 @@ Usage: python3 package_ipa.py Telegram.ipa Fruitgram.ipa
 
 * own bundle id, so it can live next to other Telegram-based apps;
 * no extensions and no paid entitlements, only what every signature allows;
+* Fruitgram icon, logo and name on the first screen;
 * ad hoc signature: AltStore, SideStore, Sideloadly and LiveContainer replace
   it with yours.
 """
@@ -34,6 +35,38 @@ def replace_id(value):
     return value
 
 
+def brand(app, info):
+    """Replaces the icon and the first screen. The files are already in the
+    app, so nothing has to be built again."""
+    assets = Path(__file__).resolve().parent.parent / "assets"
+    for old in list(app.glob("Telegram60x60*.png")) + list(app.glob("Telegram76x76*.png")):
+        old.unlink()
+    for image in assets.glob("*.png"):
+        shutil.copy(image, app / image.name)
+    files = ["FruitgramIcon60x60"]
+    for key, names in (("CFBundleIcons", files),
+                       ("CFBundleIcons~ipad", files + ["FruitgramIcon76x76", "FruitgramIcon83.5x83.5"])):
+        # Without CFBundleIconName iOS takes these files, not the asset catalog.
+        info[key]["CFBundlePrimaryIcon"] = {"CFBundleIconFiles": names}
+
+    path = app / "en.lproj" / "Localizable.strings"
+    strings = plistlib.loads(path.read_bytes())
+    changed = 0
+    for key, value in strings.items():
+        if key.startswith("Tour.") and "Telegram" in value:
+            strings[key] = value.replace("Telegram", NAME)
+            changed += 1
+    assert changed, "first screen texts not found"
+    path.write_bytes(plistlib.dumps(strings, fmt=plistlib.FMT_BINARY))
+
+    # Some languages carry their own app name.
+    for path in app.glob("*.lproj/InfoPlist.strings"):
+        strings = plistlib.loads(path.read_bytes())
+        if strings.pop("CFBundleDisplayName", None) or strings.pop("CFBundleName", None):
+            path.write_bytes(plistlib.dumps(strings, fmt=plistlib.FMT_BINARY))
+    print("icon and first screen:", NAME)
+
+
 def run(*command):
     subprocess.run([str(item) for item in command], check=True)
 
@@ -60,6 +93,7 @@ def main():
     info["CFBundleName"] = NAME
     info["CFBundleDisplayName"] = NAME
     info.pop("NSSiriUsageDescription", None)
+    brand(app, info)
     info_path.write_bytes(plistlib.dumps(info, fmt=plistlib.FMT_BINARY))
 
     entitlements = work / "entitlements.plist"
@@ -81,4 +115,5 @@ def main():
           f"{target.stat().st_size // 1048576} MB")
 
 
-main()
+if __name__ == "__main__":
+    main()
