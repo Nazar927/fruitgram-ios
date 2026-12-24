@@ -1,0 +1,90 @@
+name: Test in LiveContainer
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: "Run id of a build to test (its Fruitgram-ipa artifact)"
+        required: false
+      draft_asset:
+        description: "Or: file name in a draft release"
+        required: false
+      lc_ref:
+        description: "LiveContainer commit or tag"
+        required: false
+        default: "8db91242de6e8aba139bbb97dcd897dc7ea6294b"
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  livecontainer:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Boot simulator
+        run: bash tools/sim_boot.sh
+      - name: Check the crash report screen
+        run: |
+          bash tests/control/build.sh
+          xcrun simctl install booted Control.app
+          ID=app.fruitgram.control
+          bash tools/sim_run.sh $ID control-normal 6
+          for kind in signal exception abort thread; do
+            bash tools/sim_run.sh $ID control-crash-$kind 6 -crash $kind
+            DATA=$(xcrun simctl get_app_container booted $ID data)
+            echo "=== report for $kind"; cat "$DATA/Documents/Fruitgram-crash.txt" || echo "NO REPORT"
+            bash tools/sim_run.sh $ID control-report-$kind 5
+          done
+          bash tools/sim_run.sh $ID control-after 5
+      - name: Build LiveContainer for the simulator
+        env:
+          LC_REF: ${{ inputs.lc_ref }}
+        run: |
+          set -e
+          git init -q lc && cd lc
+          git remote add origin https://github.com/LiveContainer/LiveContainer.git
+          git fetch -q --depth 1 origin "$LC_REF" && git checkout -q FETCH_HEAD
+          git submodule update -q --init --recursive --depth 1
+          xcodebuild -project LiveContainer.xcodeproj -scheme LiveContainer -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO -derivedDataPath build > ../lc-build.log 2>&1 \
+            || { grep -E "error:|BUILD FAILED" ../lc-build.log | head -40; exit 1; }
+          cp -R build/Build/Products/Release-iphonesimulator/LiveContainer.app ..
+          cd .. && codesign -f -s - --deep LiveContainer.app && ls LiveContainer.app LiveContainer.app/Frameworks
+      - name: Run apps inside LiveContainer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.build_run_id }}
+          ASSET: ${{ inputs.draft_asset }}
+        run: |
+          LC=$(/usr/libexec/PlistBuddy -c "Print CFBundleIdentifier" LiveContainer.app/Info.plist)
+          xcrun simctl install booted LiveContainer.app
+          bash tools/sim_run.sh $LC lc-itself 12
+          HOME_LC=$(xcrun simctl get_app_container booted $LC data)
+          read -r GUEST FOLDER < <(python3 tools/lc_prepare.py Control.app "$HOME_LC")
+          bash tools/sim_run.sh $LC lc-control 12 -selected "$GUEST"
+          bash tools/sim_run.sh $LC lc-control-crash 8 -selected "$GUEST" -crash signal
+          echo "=== report inside LiveContainer"; cat "$HOME_LC/Documents/Data/Application/$FOLDER/Documents/Fruitgram-crash.txt" || echo "NO REPORT"
+          bash tools/sim_run.sh $LC lc-control-report 8 -selected "$GUEST"
+          if [ -n "$RUN_ID$ASSET" ]; then
+            bash tools/fetch_ipa.sh
+            python3 tools/to_simulator.py Payload/*.app
+            for f in Payload/*.app/Frameworks/*; do codesign -f -s - "$f" 2>/dev/null; done
+            read -r GUEST FOLDER < <(python3 tools/lc_prepare.py Payload/*.app "$HOME_LC")
+            echo "guest $GUEST in $FOLDER"
+            bash tools/sim_run.sh $LC lc-fruitgram 45 -selected "$GUEST"
+            cat "$HOME_LC/Documents/Data/Application/$FOLDER/Documents/Fruitgram-crash.txt" 2>/dev/null
+            bash tools/sim_run.sh $LC lc-fruitgram-again 25 -selected "$GUEST"
+          fi
+      - name: Keep results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lc-results
+          path: |
+            out
+            lc-build.log
+          retention-days: 3

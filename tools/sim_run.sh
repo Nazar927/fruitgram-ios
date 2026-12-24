@@ -1,11 +1,11 @@
 #!/bin/bash
 # Runs an installed app in the booted simulator and reports whether it lives.
-# Usage: sim_run.sh <bundle id> <label> <seconds> [process name]
-BUNDLE="$1"; LABEL="$2"; SECONDS_TO_LIVE="$3"; PROCESS="${4:-}"
+# Usage: sim_run.sh <bundle id> <label> <seconds> [launch arguments]
+BUNDLE="$1"; LABEL="$2"; SECONDS_TO_LIVE="$3"; shift 3
 OUT="${OUT:-out}"; mkdir -p "$OUT"
 REPORTS="$HOME/Library/Logs/DiagnosticReports"; mkdir -p "$REPORTS"
 touch "$OUT/.start-$LABEL"; sleep 1
-LINE=$(xcrun simctl launch --stdout="$PWD/$OUT/$LABEL-stdout.txt" --stderr="$PWD/$OUT/$LABEL-stderr.txt" booted "$BUNDLE" 2>&1)
+LINE=$(xcrun simctl launch --stdout="$PWD/$OUT/$LABEL-stdout.txt" --stderr="$PWD/$OUT/$LABEL-stderr.txt" booted "$BUNDLE" "$@" 2>&1)
 echo "[$LABEL] $LINE"
 PID=$(echo "$LINE" | awk '{print $NF}')
 for i in $(seq 1 "$SECONDS_TO_LIVE"); do
