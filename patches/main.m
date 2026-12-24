@@ -298,16 +298,29 @@ static NSString *fgPendingReport;
     hint.textColor = [UIColor secondaryLabelColor];
     hint.numberOfLines = 0;
 
-    UITextView *text = [[UITextView alloc] init];
+    // Plain label in a scroll view: a text view pulls in dictation and other
+    // services, too much for a screen that must open when something is broken.
+    UILabel *text = [[UILabel alloc] init];
     text.text = fgPendingReport;
-    text.editable = NO;
+    text.numberOfLines = 0;
     text.font = [UIFont monospacedSystemFontOfSize:11.0 weight:UIFontWeightRegular];
-    text.backgroundColor = [UIColor secondarySystemBackgroundColor];
-    text.layer.cornerRadius = 10.0;
-    [text setContentHuggingPriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisVertical];
+    text.translatesAutoresizingMaskIntoConstraints = NO;
+    UIScrollView *scroll = [[UIScrollView alloc] init];
+    scroll.backgroundColor = [UIColor secondarySystemBackgroundColor];
+    scroll.layer.cornerRadius = 10.0;
+    scroll.alwaysBounceVertical = YES;
+    [scroll setContentHuggingPriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisVertical];
+    [scroll addSubview:text];
+    [NSLayoutConstraint activateConstraints:@[
+        [text.topAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.topAnchor constant:10.0],
+        [text.bottomAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.bottomAnchor constant:-10.0],
+        [text.leadingAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.leadingAnchor constant:10.0],
+        [text.trailingAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.trailingAnchor constant:-10.0],
+        [text.widthAnchor constraintEqualToAnchor:scroll.frameLayoutGuide.widthAnchor constant:-20.0],
+    ]];
 
     UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[
-        title, hint, text,
+        title, hint, scroll,
         [self buttonWithTitle:@"Скопировать отчёт" action:@selector(copyPressed:)],
         [self buttonWithTitle:@"Продолжить" action:@selector(continuePressed:)],
     ]];
@@ -395,6 +408,8 @@ int main(int argc, char *argv[]) {
             // A crash after a minute of normal work is only kept in the file.
             if (moved && fgWorkedSeconds(report) <= 60) {
                 fgPendingReport = report;
+                // A separate file: a problem on this screen must not bring it back.
+                fgInstallBlackBox([documents stringByAppendingPathComponent:@"Fruitgram-crash-screen.txt"]);
                 return UIApplicationMain(argc, argv, nil, @"FGReportAppDelegate");
             }
         }

@@ -99,8 +99,8 @@ jobs:
           xcrun simctl spawn booted log stream --level default --style compact \
             --predicate 'process == "LiveContainer" OR process == "Fruitgram" OR process == "Telegram"' > out/system.log 2>&1 &
           xcrun simctl install booted "$APP"
-          INJECT=1 bash tools/sim_run.sh "$ID" app-1 50
-          INJECT=1 bash tools/sim_run.sh "$ID" app-2 20
+          INJECT=1 bash tools/sim_run.sh "$ID" app-1 40
+          INJECT=1 PRESS=1 bash tools/sim_run.sh "$ID" app-2-phone 40
       - name: Apps inside LiveContainer
         run: |
           LC=com.kdt.livecontainer
@@ -108,19 +108,23 @@ jobs:
           bash tools/sim_run.sh $LC lc-1-itself 10
           HOME_LC=$(xcrun simctl get_app_container booted $LC data)
           read -r GUEST FOLDER < <(python3 tools/lc_prepare.py Control.app "$HOME_LC")
+          export PREFS="$HOME_LC/Library/Preferences/$LC.plist"
+          bash tests/inject/build.sh
           bash tools/sim_run.sh $LC lc-2-control 8 -selected "$GUEST"
           bash tools/sim_run.sh $LC lc-3-control-crash 5 -selected "$GUEST" -crash signal
-          bash tools/sim_run.sh $LC lc-4-control-report 6 -selected "$GUEST"
+          bash tools/sim_run.sh $LC lc-4-control-report 12 -selected "$GUEST"
+          cat "$HOME_LC/Documents/Data/Application/$FOLDER/Documents/Fruitgram-crash-screen.txt" 2>/dev/null
           ls "$HOME_LC/Documents/Data/Application/$FOLDER/Documents"
           if [ -d Payload ]; then
             read -r GUEST FOLDER < <(python3 tools/lc_prepare.py Payload/*.app "$HOME_LC")
             echo "guest $GUEST in $FOLDER"
-            INJECT=1 bash tools/sim_run.sh $LC lc-5-fruitgram 50 -selected "$GUEST"
-            INJECT=1 bash tools/sim_run.sh $LC lc-6-fruitgram 20 -selected "$GUEST"
+            INJECT=1 bash tools/sim_run.sh $LC lc-5-fruitgram 40 -selected "$GUEST"
+            INJECT=1 PRESS=1 bash tools/sim_run.sh $LC lc-6-fruitgram-phone 40 -selected "$GUEST"
             DATA="$HOME_LC/Documents/Data/Application/$FOLDER"
             cat "$DATA/Documents/Fruitgram-crash.txt" 2>/dev/null
             echo "data folder:"; ls "$DATA/Library/Application Support" "$DATA/Library/Application Support/Fruitgram" 2>/dev/null
           fi
+          true
       - name: Keep results
         if: always()
         uses: actions/upload-artifact@v4
