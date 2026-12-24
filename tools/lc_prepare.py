@@ -32,6 +32,17 @@ def patch_executable(path):
         struct.pack_into("<2Q", commands, 24, 0x100000000 - 0x4000, 0x4000)
     added = dylib_command(LC_ID_DYLIB, path.name.encode())
     commands = added + commands + dylib_command(LC_LOAD_DYLIB, TWEAK_LOADER)
+    # New commands must fit before the code starts.
+    first, offset = len(data), 32
+    for _ in range(count):
+        command, length = struct.unpack_from("<2I", data, offset)
+        if command == LC_SEGMENT_64:
+            for index in range(struct.unpack_from("<I", data, offset + 64)[0]):
+                start = struct.unpack_from("<I", data, offset + 72 + 80 * index + 48)[0]
+                if start:
+                    first = min(first, start)
+        offset += length
+    assert 32 + len(commands) <= first, "no room for LiveContainer's load commands"
     data[32:32 + len(commands)] = commands
     flags = (flags | 0x100000) & ~0x200000
     struct.pack_into("<4I", data, 12, 6, count + 2, len(commands), flags)

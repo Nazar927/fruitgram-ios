@@ -122,6 +122,10 @@ jobs:
             INJECT=1 PRESS=1 bash tools/sim_run.sh $LC lc-6-fruitgram-phone 40 -selected "$GUEST"
             DATA="$HOME_LC/Documents/Data/Application/$FOLDER"
             cat "$DATA/Documents/Fruitgram-crash.txt" 2>/dev/null
+            # The report screen of the real app: as if the last launch had crashed.
+            printf 'Fruitgram test report\nworked for, seconds: 2\nreason: test\n' > "$DATA/Documents/Fruitgram-crash.txt"
+            bash tools/sim_run.sh $LC lc-7-fruitgram-report 12 -selected "$GUEST"
+            bash tools/sim_run.sh $LC lc-8-fruitgram-after 15 -selected "$GUEST"
             echo "data folder:"; ls "$DATA/Library/Application Support" "$DATA/Library/Application Support/Fruitgram" 2>/dev/null
           fi
           true

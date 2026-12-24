@@ -4,7 +4,7 @@ set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
 rm -rf Control.app && mkdir Control.app
 xcrun -sdk iphonesimulator clang -fobjc-arc -fmodules -Wall -target arm64-apple-ios15.0-simulator \
-  -framework UIKit -framework Foundation "$HERE/../../patches/main.m" "$HERE/AppDelegate.m" -o Control.app/Control
+  -Wl,-headerpad,0x4000 -framework UIKit -framework Foundation "$HERE/../../patches/main.m" "$HERE/AppDelegate.m" -o Control.app/Control
 cat > Control.app/Info.plist <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
