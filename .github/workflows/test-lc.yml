@@ -165,9 +165,15 @@ jobs:
           DATA="$HOME_LC/Documents/Data/Application/$FOLDER"
           [ -f "$DATA/Documents/Fruitgram-crash.txt" ] && cat "$DATA/Documents/Fruitgram-crash.txt"
           # The report screen of the real app: as if the last launch had crashed.
-          printf 'Fruitgram test report\nworked for, seconds: 2\nreason: test\n' > "$DATA/Documents/Fruitgram-crash.txt"
+          # As long as a real one: long reports used to stay invisible.
+          { printf 'Fruitgram test report\nworked for, seconds: 2\nreason: test\nstack:\n'
+            for i in $(seq 0 70); do echo "$i  TelegramUIFramework +0x482e7b8  -[SomeLongClassName methodNumber$i:withArgument:]"; done
+          } > "$DATA/Documents/Fruitgram-crash.txt"
           bash tools/sim_run.sh $LC lc-7-fruitgram-report 12 -selected "$GUEST"
+          python3 tools/blank_screen.py out/lc-7-fruitgram-report-final.png 0.07 0.25 0.93 0.80 && echo "report-text MISSING" >> out/results.txt
           bash tools/sim_run.sh $LC lc-8-fruitgram-after 15 -selected "$GUEST"
+          # A view created before the app is loaded must not break it either.
+          INJECT=1 PREWARM=view bash tools/sim_run.sh $LC lc-9-fruitgram-late 20 -selected "$GUEST"
           echo "data folder:"; ls "$DATA/Documents" "$DATA/Library/Application Support" "$DATA/Library/Application Support/Fruitgram"
           bash tools/sim_run.sh $LC lc-3-control-crash 5 -selected "$CONTROL" -crash signal
           bash tools/sim_run.sh $LC lc-4-control-report 12 -selected "$CONTROL"
@@ -196,7 +202,8 @@ jobs:
           fi
           cat out/results.txt
           BAD=0
-          for LABEL in app-1 app-2-phone lc-5-fruitgram lc-6-fruitgram-phone lc-7-fruitgram-report lc-8-fruitgram-after; do
+          grep -q "report-text MISSING" out/results.txt && { echo "PROBLEM: the report has no text"; BAD=1; }
+          for LABEL in app-1 app-2-phone lc-5-fruitgram lc-6-fruitgram-phone lc-7-fruitgram-report lc-8-fruitgram-after lc-9-fruitgram-late; do
             grep -qE "^$LABEL ALIVE after [0-9]+s$" out/results.txt || { echo "PROBLEM: $LABEL"; BAD=1; }
           done
           for LABEL in app-1 lc-5-fruitgram; do

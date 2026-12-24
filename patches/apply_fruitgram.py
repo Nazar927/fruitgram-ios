@@ -266,6 +266,45 @@ def light_loading():
                         "UIMenuItem+Icons.m": 2, "UINavigationItem+Proxy.m": 2,
                         "UIViewController+Navigation.m": 1, "UIWindow+OrientationChange.m": 1}.items():
         edit(utils + name, ("+ (void)load", "+ (void)fruitgramLoad", count))
+    # These three properties of CALayer were made by the system on first use. It
+    # only knows properties declared before the first layer was created, and
+    # inside LiveContainer a layer may exist before the app is loaded: then the
+    # app stopped with "unrecognized selector". Stored in the usual way instead.
+    edit("submodules/AsyncDisplayKit/Source/_ASAsyncTransactionContainer.mm",
+         ("#import <AsyncDisplayKit/_ASAsyncTransactionGroup.h>\n",
+          "#import <AsyncDisplayKit/_ASAsyncTransactionGroup.h>\n#import <objc/runtime.h>\n", 1),
+         ("@dynamic asyncdisplaykit_asyncLayerTransactions;\n", """
+- (NSHashTable<_ASAsyncTransaction *> *)asyncdisplaykit_asyncLayerTransactions
+{
+  return objc_getAssociatedObject(self, @selector(asyncdisplaykit_asyncLayerTransactions));
+}
+
+- (void)asyncdisplaykit_setAsyncLayerTransactions:(NSHashTable<_ASAsyncTransaction *> *)transactions
+{
+  objc_setAssociatedObject(self, @selector(asyncdisplaykit_asyncLayerTransactions), transactions, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+""", 1),
+         ("@dynamic asyncdisplaykit_currentAsyncTransaction;\n@dynamic asyncdisplaykit_asyncTransactionContainer;\n", """
+- (_ASAsyncTransaction *)asyncdisplaykit_currentAsyncTransaction
+{
+  return objc_getAssociatedObject(self, @selector(asyncdisplaykit_currentAsyncTransaction));
+}
+
+- (void)asyncdisplaykit_setCurrentAsyncTransaction:(_ASAsyncTransaction *)transaction
+{
+  objc_setAssociatedObject(self, @selector(asyncdisplaykit_currentAsyncTransaction), transaction, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+- (BOOL)asyncdisplaykit_isAsyncTransactionContainer
+{
+  return [objc_getAssociatedObject(self, @selector(asyncdisplaykit_isAsyncTransactionContainer)) boolValue];
+}
+
+- (void)asyncdisplaykit_setAsyncTransactionContainer:(BOOL)asyncTransactionContainer
+{
+  objc_setAssociatedObject(self, @selector(asyncdisplaykit_isAsyncTransactionContainer), asyncTransactionContainer ? @YES : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+""", 1))
     # Anything new in a later Telegram version must be looked at first.
     known = {"TGMediaAssetImageSignals.m", "TGMediaAssetsLibrary.m"}
     for folder in ["submodules", "third-party"]:

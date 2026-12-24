@@ -299,13 +299,22 @@ static NSString *fgPendingReport;
     hint.textColor = [UIColor secondaryLabelColor];
     hint.numberOfLines = 0;
 
-    // Plain label in a scroll view: a text view pulls in dictation and other
+    // Plain labels in a scroll view: a text view pulls in dictation and other
     // services, too much for a screen that must open when something is broken.
-    UILabel *text = [[UILabel alloc] init];
-    text.text = fgPendingReport;
-    text.numberOfLines = 0;
-    text.font = [UIFont monospacedSystemFontOfSize:11.0 weight:UIFontWeightRegular];
+    // Several short ones: a single label with a long report stays empty on iOS 27.
+    UIStackView *text = [[UIStackView alloc] init];
+    text.axis = UILayoutConstraintAxisVertical;
     text.translatesAutoresizingMaskIntoConstraints = NO;
+    NSArray<NSString *> *lines = [fgPendingReport componentsSeparatedByString:@"\n"];
+    const NSUInteger linesInLabel = 8;
+    for (NSUInteger start = 0; start < lines.count; start += linesInLabel) {
+        UILabel *part = [[UILabel alloc] init];
+        NSRange range = NSMakeRange(start, MIN(linesInLabel, lines.count - start));
+        part.text = [[lines subarrayWithRange:range] componentsJoinedByString:@"\n"];
+        part.numberOfLines = 0;
+        part.font = [UIFont monospacedSystemFontOfSize:11.0 weight:UIFontWeightRegular];
+        [text addArrangedSubview:part];
+    }
     UIScrollView *scroll = [[UIScrollView alloc] init];
     scroll.backgroundColor = [UIColor secondarySystemBackgroundColor];
     scroll.layer.cornerRadius = 10.0;

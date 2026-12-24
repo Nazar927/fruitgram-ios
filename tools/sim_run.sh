@@ -35,7 +35,10 @@ else
     else
       result "ALIVE after ${SECONDS_TO_LIVE}s"
     fi
-    [ -n "$SAMPLE" ] && limit 240 sudo sample "$PID" 3 -mayDie -file "$PWD/$OUT/$LABEL-sample.txt" >/dev/null 2>&1
+    if [ -n "$SAMPLE" ]; then
+      limit 240 sudo sample "$PID" 3 -mayDie -file "$PWD/$OUT/$LABEL-sample.txt" >/dev/null 2>&1
+      sudo chown "$(id -u)" "$OUT/$LABEL-sample.txt" 2>/dev/null
+    fi
   fi
 fi
 cat "$OUT/$LABEL-crash.txt.key" "$OUT/$LABEL-crash.txt.load" 2>/dev/null
