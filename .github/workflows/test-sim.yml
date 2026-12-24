@@ -20,34 +20,33 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-      - name: Get the app
+      - name: Prepare the app and the simulator
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ inputs.build_run_id }}
           ASSET: ${{ inputs.draft_asset }}
-        run: bash tools/fetch_ipa.sh
-      - name: Boot simulator
-        run: bash tools/sim_boot.sh
+        run: |
+          set -e
+          bash tools/sim_boot.sh > boot.log 2>&1 &
+          BOOT=$!
+          bash tools/fetch_ipa.sh
+          bash tools/sim_app.sh
+          bash tests/inject/build.sh
+          wait $BOOT; cat boot.log
       - name: Run without any Apple permissions
         run: |
-          python3 tools/to_simulator.py Payload/*.app
-          rm -rf Payload/*.app/PlugIns
-          for f in Payload/*.app/Frameworks/*; do codesign -f -s - "$f" 2>/dev/null; done
-          codesign -f -s - Payload/*.app
           APP=$(ls -d Payload/*.app | head -1)
           ID=$(/usr/libexec/PlistBuddy -c "Print CFBundleIdentifier" "$APP/Info.plist")
           EXE=$(/usr/libexec/PlistBuddy -c "Print CFBundleExecutable" "$APP/Info.plist")
           xcrun simctl install booted "$APP"
-          # The system log keeps the reason even when no report file appears.
-          xcrun simctl spawn booted log stream --level debug --style compact \
-            --predicate "process == \"$EXE\" OR eventMessage CONTAINS \"$ID\"" > system.log 2>&1 &
-          sleep 3
-          bash tools/sim_run.sh "$ID" first 45
-          bash tools/sim_run.sh "$ID" second 20
-          bash tools/sim_debug.sh "$ID" "$EXE" debug
-          mkdir -p out && grep -vE "com.apple.(network|CFNetwork|runningboard|xpc)" system.log | tail -c 3000000 > out/system.log
-          echo "=== important lines of the system log"
-          grep -iE "fatal|crash|exception|entitle|terminat|abort|SIG|denied|assert|error 2" out/system.log | cut -c1-330 | head -60
+          mkdir -p out
+          xcrun simctl spawn booted log stream --level default --style compact \
+            --predicate "process == \"$EXE\"" > out/system.log 2>&1 &
+          sleep 2
+          INJECT=1 bash tools/sim_run.sh "$ID" first 60
+          INJECT=1 bash tools/sim_run.sh "$ID" second 25
+          echo "=== last lines of the app's log"
+          grep -vE "com.apple.(network|CFNetwork|xpc|UIKit|defaults|FrontBoard)" out/system.log | cut -c1-300 | tail -25
       - name: Keep results
         if: always()
         uses: actions/upload-artifact@v4

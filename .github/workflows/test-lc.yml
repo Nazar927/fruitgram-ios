@@ -71,13 +71,13 @@ jobs:
           bash tools/sim_run.sh $LC lc-control-report 8 -selected "$GUEST"
           if [ -n "$RUN_ID$ASSET" ]; then
             bash tools/fetch_ipa.sh
-            python3 tools/to_simulator.py Payload/*.app
-            for f in Payload/*.app/Frameworks/*; do codesign -f -s - "$f" 2>/dev/null; done
+            bash tools/sim_app.sh
+            bash tests/inject/build.sh
             read -r GUEST FOLDER < <(python3 tools/lc_prepare.py Payload/*.app "$HOME_LC")
             echo "guest $GUEST in $FOLDER"
-            bash tools/sim_run.sh $LC lc-fruitgram 45 -selected "$GUEST"
+            INJECT=1 bash tools/sim_run.sh $LC lc-fruitgram 60 -selected "$GUEST"
             cat "$HOME_LC/Documents/Data/Application/$FOLDER/Documents/Fruitgram-crash.txt" 2>/dev/null
-            bash tools/sim_run.sh $LC lc-fruitgram-again 25 -selected "$GUEST"
+            INJECT=1 bash tools/sim_run.sh $LC lc-fruitgram-again 25 -selected "$GUEST"
           fi
       - name: Keep results
         if: always()
