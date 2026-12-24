@@ -18,5 +18,11 @@ with zipfile.ZipFile(source) as old, zipfile.ZipFile(target, "w", zipfile.ZIP_DE
     for item in old.infolist():
         if item.filename != app + "/fg.dat":
             new.writestr(item, old.read(item))
-    new.writestr(app + "/fg.dat", b"FGK1" + mixed)
+    # Same access rights as the other files: on a phone the app runs as another
+    # user than the one who installs it.
+    entry = zipfile.ZipInfo(app + "/fg.dat", date_time=old.getinfo(app + "/Info.plist").date_time)
+    entry.create_system = 3
+    entry.external_attr = 0o100644 << 16
+    entry.compress_type = zipfile.ZIP_DEFLATED
+    new.writestr(entry, b"FGK1" + mixed)
 print("key added to", app)
