@@ -18,8 +18,11 @@ on:
         description: "LiveContainer commit or tag"
         required: false
         default: "8db91242de6e8aba139bbb97dcd897dc7ea6294b"
+      script:
+        description: "Run only this script instead of the tests"
+        required: false
 
-run-name: "Full test on iOS ${{ inputs.ios }}"
+run-name: "${{ inputs.script || 'Full test' }} on iOS ${{ inputs.ios }}"
 
 permissions:
   contents: write
@@ -114,7 +117,16 @@ jobs:
           cat boot.log
           [ -f boot.done ]
           uptime
+      - name: Run the given script
+        if: inputs.script != ''
+        timeout-minutes: 60
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.build_run_id }}
+          SCRIPT: ${{ inputs.script }}
+        run: bash "$SCRIPT"
       - name: Fruitgram on its own, without any Apple permissions
+        if: inputs.script == ''
         timeout-minutes: 30
         run: |
           set +e
@@ -128,6 +140,7 @@ jobs:
           INJECT=1 bash tools/sim_run.sh "$ID" app-1 40 $RUSSIAN
           INJECT=1 PRESS=1 bash tools/sim_run.sh "$ID" app-2-phone 40 $RUSSIAN
       - name: Fruitgram inside LiveContainer
+        if: inputs.script == ''
         timeout-minutes: 45
         run: |
           set +e
@@ -160,6 +173,7 @@ jobs:
           bash tools/sim_run.sh $LC lc-4-control-report 12 -selected "$CONTROL"
           true
       - name: Crash report screen on its own
+        if: inputs.script == ''
         timeout-minutes: 15
         run: |
           set +e
@@ -168,18 +182,26 @@ jobs:
           bash tools/sim_run.sh app.fruitgram.control control-3-report 6
           true
       - name: Result
-        if: always()
+        if: always() && inputs.script == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.build_run_id }}
         run: |
           uptime
           mkdir -p out
           cp ~/Library/Logs/DiagnosticReports/{Fruitgram,LiveContainer,Control}*.ips out/ 2>/dev/null || true
+          if ls out/*-sample.txt >/dev/null 2>&1 && [ -n "$RUN_ID" ]; then
+            gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -n Fruitgram-symbols -D symbols || true
+            python3 tools/symbolicate.py symbols out/*-sample.txt || true
+          fi
           cat out/results.txt
           BAD=0
           for LABEL in app-1 app-2-phone lc-5-fruitgram lc-6-fruitgram-phone lc-7-fruitgram-report lc-8-fruitgram-after; do
-            grep -q "^$LABEL ALIVE" out/results.txt || { echo "PROBLEM: $LABEL"; BAD=1; }
+            grep -qE "^$LABEL ALIVE after [0-9]+s$" out/results.txt || { echo "PROBLEM: $LABEL"; BAD=1; }
           done
           for LABEL in app-1 lc-5-fruitgram; do
             grep -q "KEY RESULT: OK" "out/$LABEL-crash.txt.key" || { echo "PROBLEM: key in $LABEL"; BAD=1; }
+            grep -q "LOAD RESULT: OK" "out/$LABEL-crash.txt.load" || { echo "PROBLEM: start work in $LABEL"; BAD=1; }
           done
           exit $BAD
       - name: Keep results

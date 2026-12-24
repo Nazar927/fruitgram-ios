@@ -248,6 +248,33 @@ def launch_without_apple_permissions():
          ("protocol PasscodeStorage {\n", KEYCHAIN_HELPER + "protocol PasscodeStorage {\n", 1))
 
 
+def light_loading():
+    """LiveContainer loads the app with dlopen, and +load methods run inside
+    that call. One of them asked the system for access to photos: the answer
+    needs another thread, which waits for the loader, and both stop for good
+    (black screen on iOS 27). main.m runs this work after loading instead."""
+    edit("submodules/LegacyComponents/Sources/TGMediaAssetsLibrary.m",
+         ("""    TGMediaAssetsLibraryClass = [TGMediaAssetsModernLibrary class];
+
+    [TGMediaAssetsLibraryClass authorizationStatus];
+""", """    TGMediaAssetsLibraryClass = [TGMediaAssetsModernLibrary class];
+""", 1))
+    edit("submodules/AsyncDisplayKit/Source/ASDisplayNode.mm",
+         ("+ (void)load\n", "+ (void)fruitgramLoad\n", 1))
+    utils = "submodules/UIKitRuntimeUtils/Source/UIKitRuntimeUtils/"
+    for name, count in {"NotificationCenterUtils.m": 1, "UIBarButtonItem+Proxy.m": 1,
+                        "UIMenuItem+Icons.m": 2, "UINavigationItem+Proxy.m": 2,
+                        "UIViewController+Navigation.m": 1, "UIWindow+OrientationChange.m": 1}.items():
+        edit(utils + name, ("+ (void)load", "+ (void)fruitgramLoad", count))
+    # Anything new in a later Telegram version must be looked at first.
+    known = {"TGMediaAssetImageSignals.m", "TGMediaAssetsLibrary.m"}
+    for folder in ["submodules", "third-party"]:
+        for path in (root / folder).rglob("*.m*"):
+            if path.suffix in (".m", ".mm") and path.name not in known:
+                if re.search(r"^\s*\+\s*\(\s*void\s*\)\s*load\b", path.read_text(encoding="utf-8", errors="replace"), re.M):
+                    sys.exit(f"new +load method: {path.relative_to(root)}")
+
+
 def key_from_file():
     """Reads the API key from fg.dat, which is added to the finished app."""
     edit("submodules/BuildConfig/Sources/BuildConfig.m",
@@ -375,5 +402,6 @@ skip_profile_expiration_check()
 use_x86_64_tools()
 remove_ios27_api_uses()
 launch_without_apple_permissions()
+light_loading()
 key_from_file()
 readable_documents()

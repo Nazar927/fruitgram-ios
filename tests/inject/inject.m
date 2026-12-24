@@ -3,7 +3,6 @@
 #define main fruitgramUnusedMain
 #include "../../patches/main.m"
 #undef main
-#import <objc/message.h>
 
 // FG_PRESS_START=1 presses the button on the first screen, so that the phone
 // number screen (text field, keyboard) is checked as well.
@@ -60,11 +59,52 @@ static void fgCheckKey(NSString *expected, NSString *resultPath) {
     });
 }
 
+// The replaced UIKit methods must point into the app, or its screens misbehave.
+static void fgCheckLoadWork(NSString *resultPath) {
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        NSDictionary<NSString *, NSString *> *replaced = @{
+            @"UIViewController": @"viewWillAppear:", @"UINavigationItem": @"setTitle:", @"UITabBarItem": @"setBadgeValue:",
+            @"UIBarButtonItem": @"setEnabled:", @"UILabel": @"drawTextInRect:", @"NSString": @"sizeWithAttributes:",
+            @"NSNotificationCenter": @"postNotificationName:object:userInfo:",
+        };
+        NSMutableString *problems = [NSMutableString string];
+        for (NSString *name in replaced) {
+            Method method = class_getInstanceMethod(NSClassFromString(name), NSSelectorFromString(replaced[name]));
+            Dl_info info = { 0 };
+            if (method == NULL || dladdr((const void *)method_getImplementation(method), &info) == 0
+                || strstr(info.dli_fname, "TelegramUIFramework") == NULL) {
+                [problems appendFormat:@" %@", name];
+            }
+        }
+        NSString *result = problems.length == 0 ? @"LOAD RESULT: OK\n" : [NSString stringWithFormat:@"LOAD RESULT: MISSING%@\n", problems];
+        [result writeToFile:resultPath atomically:YES encoding:NSUTF8StringEncoding error:nil];
+    });
+}
+
+// FG_PREWARM=photos,view does this work before LiveContainer loads the app: if
+// the app opens then, the same work inside its loading is what hangs.
+static void fgPrewarm(NSString *what) {
+    if ([what containsString:@"photos"]) {
+        dlopen("/System/Library/Frameworks/Photos.framework/Photos", RTLD_NOW);
+        NSInteger status = ((NSInteger (*)(id, SEL))objc_msgSend)(NSClassFromString(@"PHPhotoLibrary"), NSSelectorFromString(@"authorizationStatus"));
+        NSLog(@"fruitgram test: photos status %ld", (long)status);
+    }
+    if ([what containsString:@"view"]) {
+        NSLog(@"fruitgram test: view %@", [[UIView alloc] init]);
+    }
+}
+
 __attribute__((constructor)) static void fruitgramInject(void) {
     @autoreleasepool {
         const char *path = getenv("FG_REPORT");
         if (path != NULL) {
             fgInstallBlackBox([NSString stringWithUTF8String:path]);
+        }
+        if (path != NULL) {
+            fgCheckLoadWork([[NSString stringWithUTF8String:path] stringByAppendingString:@".load"]);
+        }
+        if (getenv("FG_PREWARM") != NULL) {
+            fgPrewarm([NSString stringWithUTF8String:getenv("FG_PREWARM")]);
         }
         if (path != NULL && getenv("FG_KEY") != NULL) {
             fgCheckKey([NSString stringWithUTF8String:getenv("FG_KEY")], [[NSString stringWithUTF8String:path] stringByAppendingString:@".key"]);

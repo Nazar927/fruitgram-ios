@@ -14,6 +14,7 @@
 #include <mach-o/dyld.h>
 #include <mach-o/getsect.h>
 #include <mach-o/loader.h>
+#include <objc/message.h>
 #include <objc/objc-exception.h>
 #include <objc/runtime.h>
 #include <pthread.h>
@@ -392,6 +393,22 @@ static NSString *fgPendingReport;
 
 #pragma mark - Start
 
+// Work that Telegram does in +load methods, while the app is still being loaded.
+// Inside LiveContainer waiting for another thread at that moment hangs the app,
+// so apply_fruitgram.py renames those methods and they run from here.
+static void fgRunLoadWork(void) {
+    SEL selector = NSSelectorFromString(@"fruitgramLoad");
+    for (NSString *name in @[@"ASDisplayNode", @"NotificationCenterUtils", @"NSString", @"UILabel", @"UIBarButtonItem",
+                             @"UINavigationItem", @"UITabBarItem", @"UIViewController", @"UIWindow"]) {
+        Class type = NSClassFromString(name);
+        if ([type respondsToSelector:selector]) {
+            ((void (*)(id, SEL))objc_msgSend)(type, selector);
+        } else {
+            NSLog(@"Fruitgram: %@ has no start work", name);
+        }
+    }
+}
+
 int main(int argc, char *argv[]) {
     @autoreleasepool {
         NSString *documents = fgDocumentsPath();
@@ -414,6 +431,7 @@ int main(int argc, char *argv[]) {
             }
         }
         fgInstallBlackBox(reportPath);
+        fgRunLoadWork();
         return UIApplicationMain(argc, argv, @"Application", @"AppDelegate");
     }
 }
