@@ -1,4 +1,4 @@
-﻿name: Fruitgram iOS
+name: Fruitgram iOS
 
 on:
   workflow_dispatch:
@@ -30,9 +30,11 @@ jobs:
           cd /Users/Shared/telegram-ios
           git init -q
           git remote add origin https://github.com/TelegramMessenger/Telegram-iOS.git
-          git fetch --depth 1 origin "$REF"
+          # The connection sometimes breaks halfway: try again instead of failing.
+          again() { for i in 1 2 3 4 5; do "$@" && return 0; echo "attempt $i failed"; sleep 10; done; return 1; }
+          again git fetch --depth 1 origin "$REF"
           git checkout -q FETCH_HEAD
-          git submodule update --init --recursive --depth 1 -j8
+          again git submodule update --init --recursive --depth 1 -j8
           git log -1 --oneline
           cat versions.json
 
