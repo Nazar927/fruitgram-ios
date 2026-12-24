@@ -36,9 +36,18 @@ jobs:
           codesign -f -s - Payload/*.app
           APP=$(ls -d Payload/*.app | head -1)
           ID=$(/usr/libexec/PlistBuddy -c "Print CFBundleIdentifier" "$APP/Info.plist")
+          EXE=$(/usr/libexec/PlistBuddy -c "Print CFBundleExecutable" "$APP/Info.plist")
           xcrun simctl install booted "$APP"
+          # The system log keeps the reason even when no report file appears.
+          xcrun simctl spawn booted log stream --level debug --style compact \
+            --predicate "process == \"$EXE\" OR eventMessage CONTAINS \"$ID\"" > system.log 2>&1 &
+          sleep 3
           bash tools/sim_run.sh "$ID" first 45
           bash tools/sim_run.sh "$ID" second 20
+          bash tools/sim_debug.sh "$ID" "$EXE" debug
+          mkdir -p out && grep -vE "com.apple.(network|CFNetwork|runningboard|xpc)" system.log | tail -c 3000000 > out/system.log
+          echo "=== important lines of the system log"
+          grep -iE "fatal|crash|exception|entitle|terminat|abort|SIG|denied|assert|error 2" out/system.log | cut -c1-330 | head -60
       - name: Keep results
         if: always()
         uses: actions/upload-artifact@v4
