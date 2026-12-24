@@ -2,7 +2,9 @@
 
 Usage: python3 lc_prepare.py Guest.app <LiveContainer data folder>
 The steps repeat LCPatchExecSlice and LCAppInfo from LiveContainer 3.8.16.
+LC_SPOOF=0 leaves out the SDK version, which LiveContainer sets by default.
 """
+import os
 import plistlib
 import shutil
 import struct
@@ -12,13 +14,24 @@ import tempfile
 import uuid
 from pathlib import Path
 
-LC_LOAD_DYLIB, LC_ID_DYLIB, LC_SEGMENT_64 = 0xC, 0xD, 0x19
+LC_LOAD_DYLIB, LC_ID_DYLIB, LC_SEGMENT_64, LC_BUILD_VERSION = 0xC, 0xD, 0x19, 0x32
 TWEAK_LOADER = b"@loader_path/../../Tweaks/TweakLoader.dylib"
 
 
 def dylib_command(command, name):
     size = 24 + ((len(name) + 1 + 7) & ~7)
     return struct.pack("<6I", command, size, 24, 2, 0x10000, 0x10000) + name.ljust(size - 24, b"\0")
+
+
+def sdk_version(path):
+    data = path.read_bytes()
+    offset = 32
+    for _ in range(struct.unpack_from("<I", data, 16)[0]):
+        command, length = struct.unpack_from("<2I", data, offset)
+        if command == LC_BUILD_VERSION:
+            return struct.unpack_from("<I", data, offset + 16)[0]
+        offset += length
+    raise SystemExit("no SDK version in " + path.name)
 
 
 def patch_executable(path):
@@ -66,8 +79,10 @@ def main():
     shutil.copytree(guest, app, symlinks=True)
     patch_executable(app / info["CFBundleExecutable"])
     container = {"folderName": folder, "name": folder, "isDefault": True}
-    (app / "LCAppInfo.plist").write_bytes(plistlib.dumps(
-        {"LCPatchRevision": 7, "LCDataUUID": folder, "LCContainers": [container]}))
+    settings = {"LCPatchRevision": 7, "LCDataUUID": folder, "LCContainers": [container]}
+    if os.environ.get("LC_SPOOF") != "0":
+        settings["spoofSDKVersion"] = sdk_version(app / info["CFBundleExecutable"])
+    (app / "LCAppInfo.plist").write_bytes(plistlib.dumps(settings))
     data = home / "Documents" / "Data" / "Application" / folder
     data.mkdir(parents=True)
     (data / "LCContainerInfo.plist").write_bytes(plistlib.dumps(

@@ -39,7 +39,7 @@ static void fgPressStart(int attempt) {
                 }
             }
         }
-        if (attempt < 15) {
+        if (attempt < 90) {
             fgPressStart(attempt + 1);
         } else {
             NSLog(@"fruitgram test: start button not found");
