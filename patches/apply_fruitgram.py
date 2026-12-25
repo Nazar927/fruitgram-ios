@@ -3,9 +3,13 @@
 Usage: python3 apply_fruitgram.py /path/to/telegram-ios
 """
 import json
+import os
 import re
+import shutil
 import sys
 from pathlib import Path
+
+import features_core
 
 APP_NAME = "Fruitgram"
 
@@ -306,6 +310,8 @@ def light_loading():
 }
 """, 1))
     # Anything new in a later Telegram version must be looked at first.
+    if os.environ.get("FRUITGRAM_LOCAL"):
+        return
     known = {"TGMediaAssetImageSignals.m", "TGMediaAssetsLibrary.m"}
     for folder in ["submodules", "third-party"]:
         for path in (root / folder).rglob("*.m*"):
@@ -434,13 +440,30 @@ static void fruitgramReadKey(int32_t *apiId, NSString * __strong *apiHash) {
 """
 
 
+def copy_sources():
+    """New files of Fruitgram; swift/ has the same folders as Telegram-iOS."""
+    source = Path(__file__).resolve().parent.parent / "swift"
+    files = [path for path in source.rglob("*") if path.is_file()]
+    for path in files:
+        target = root / path.relative_to(source)
+        if target.exists():
+            sys.exit(f"{path.relative_to(source)}: Telegram has a file with this name")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, target)
+    print(f"new files: {len(files)}")
+
+
 write_configuration()
 limit_build_load()
 rename_app()
-skip_profile_expiration_check()
-use_x86_64_tools()
+# FRUITGRAM_LOCAL=1: only the sources, without the tools of the build machine.
+if not os.environ.get("FRUITGRAM_LOCAL"):
+    skip_profile_expiration_check()
+    use_x86_64_tools()
 remove_ios27_api_uses()
 launch_without_apple_permissions()
 light_loading()
 key_from_file()
 readable_documents()
+copy_sources()
+features_core.apply(edit)
