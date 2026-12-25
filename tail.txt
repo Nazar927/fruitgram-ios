@@ -1,0 +1,60 @@
+[7,703 / 7,724] checking cached actions
+[7,703 / 7,724] Linking submodules/TelegramUI/libTelegramUI.a; 0s local, disk-cache ... (2 actions running)
+[7,704 / 7,724] Compiling Swift module //Telegram:Lib; 1s disk-cache, worker ... (2 actions, 1 running)
+[7,704 / 7,724] Compiling Swift module //Telegram:Lib; 2s disk-cache, worker ... (2 actions, 1 running)
+[7,704 / 7,724] Compiling Swift module //Telegram:Lib; 3s disk-cache, worker ... (2 actions running)
+[7,705 / 7,724] Linking Telegram/TelegramUIFramework_bin_unstripped; 1s local, disk-cache ... (2 actions, 1 running)
+[7,706 / 7,724] Linking Telegram/TelegramUIFramework_bin_unstripped; 2s local, disk-cache
+[7,706 / 7,724] Linking Telegram/TelegramUIFramework_bin_unstripped; 13s local, disk-cache
+[7,706 / 7,724] Linking Telegram/TelegramUIFramework_bin_unstripped; 44s local, disk-cache
+INFO: From Linking Telegram/TelegramUIFramework_bin_unstripped:
+    /Users/runner/Library/Caches/bazel/_bazel_runner/f57942b09ba819e06419c338536e4c9e/execroot/_main/bazel-out/ios_arm64-opt-ios-arm64-min15.0-ST-4fc4d341170e/bin/submodules/tlottie/libtlottie.a[2](tlottie.tlottie.ac3377ae9a67bb69-cgu.0.rcgu.o)
+    /Users/runner/Library/Caches/bazel/_bazel_runner/f57942b09ba819e06419c338536e4c9e/execroot/_main/bazel-out/ios_arm64-opt-ios-arm64-min15.0-ST-4fc4d341170e/bin/third-party/mtproto-engine/libmtproto_engine_ffi.a[2](mtproto_engine_ffi.mtproto_engine_ffi.5d5f60d0fe49eb1-cgu.0.rcgu.o)
+    /Users/runner/Library/Caches/bazel/_bazel_runner/f57942b09ba819e06419c338536e4c9e/execroot/_main/bazel-out/ios_arm64-opt-ios-arm64-min15.0-ST-4fc4d341170e/bin/third-party/wallet-engine/libwallet_engine.a[2](wallet_engine.wallet_engine.b047a7a7de741348-cgu.0.rcgu.o)
+    /Users/runner/Library/Caches/bazel/_bazel_runner/f57942b09ba819e06419c338536e4c9e/execroot/_main/bazel-out/ios_arm64-opt-ios-arm64-min15.0-ST-4fc4d341170e/bin/submodules/tlottie/libtlottie.a[2](tlottie.tlottie.ac3377ae9a67bb69-cgu.0.rcgu.o)
+    /Users/runner/Library/Caches/bazel/_bazel_runner/f57942b09ba819e06419c338536e4c9e/execroot/_main/bazel-out/ios_arm64-opt-ios-arm64-min15.0-ST-4fc4d341170e/bin/third-party/mtproto-engine/libmtproto_engine_ffi.a[2](mtproto_engine_ffi.mtproto_engine_ffi.5d5f60d0fe49eb1-cgu.0.rcgu.o)
+    /Users/runner/Library/Caches/bazel/_bazel_runner/f57942b09ba819e06419c338536e4c9e/execroot/_main/bazel-out/ios_arm64-opt-ios-arm64-min15.0-ST-4fc4d341170e/bin/third-party/wallet-engine/libwallet_engine.a[2](wallet_engine.wallet_engine.b047a7a7de741348-cgu.0.rcgu.o)
+[7,707 / 7,724] [Prepa] ObjcBinarySymbolStrip Telegram/TelegramUIFramework_bin
+[7,707 / 7,724] ObjcBinarySymbolStrip Telegram/TelegramUIFramework_bin; 1s local, disk-cache ... (2 actions running)
+[7,707 / 7,724] ObjcBinarySymbolStrip Telegram/TelegramUIFramework_bin; 11s local, disk-cache ... (2 actions running)
+[7,708 / 7,724] Copy DWARF into dSYM `Telegram/TelegramUIFramework-intermediates-ios_arm64/TelegramUIFramework_bin_unstripped.dwarf`; 13s local, disk-cache ... (2 actions, 1 running)
+[7,711 / 7,724] Copy DWARF into dSYM `Telegram/TelegramUIFramework-intermediates-ios_arm64/TelegramUIFramework_bin_unstripped.dwarf`; 15s local, disk-cache ... (3 actions, 2 running)
+[7,715 / 7,724] Copy DWARF into dSYM `Telegram/TelegramUIFramework-intermediates-ios_arm64/TelegramUIFramework_bin_unstripped.dwarf`; 16s local, disk-cache ... (3 actions, 2 running)
+[7,715 / 7,724] Copy DWARF into dSYM `Telegram/TelegramUIFramework-intermediates-ios_arm64/TelegramUIFramework_bin_unstripped.dwarf`; 17s local, disk-cache ... (3 actions, 2 running)
+[7,717 / 7,724] SwiftStdlibCopy Telegram/Telegram-intermediates/swiftlibs; 3s local, disk-cache ... (3 actions running)
+[7,718 / 7,724] SwiftStdlibCopy Telegram/Telegram-intermediates/swiftlibs; 4s local, disk-cache ... (3 actions running)
+[7,720 / 7,724] Processing and signing TelegramUIFramework; 11s local, disk-cache
+[7,721 / 7,724] Bundling Telegram; 0s disk-cache
+[7,721 / 7,724] Bundling Telegram; 0s local, disk-cache
+[7,721 / 7,724] Bundling Telegram; 4s local, disk-cache
+[7,722 / 7,724] Processing and signing Telegram; 0s local, disk-cache
+[7,722 / 7,724] Processing and signing Telegram; 12s local, disk-cache
+[7,723 / 7,724] [Prepa] runfiles for //Telegram:Telegram
+[7,724 / 7,724] no actions running
+INFO: Found 1 target...
+Target //Telegram:Telegram up-to-date:
+  bazel-bin/Telegram/Telegram.ipa
+  bazel-bin/Telegram/Telegram.app.dSYM/Contents/Resources/DWARF/Telegram
+  bazel-bin/Telegram/Telegram.app.dSYM/Contents/Info.plist
+  bazel-bin/Telegram/MtProtoKitFramework.framework.dSYM/Contents/Resources/DWARF/MtProtoKitFramework
+  bazel-bin/Telegram/MtProtoKitFramework.framework.dSYM/Contents/Info.plist
+  bazel-bin/Telegram/SwiftSignalKitFramework.framework.dSYM/Contents/Resources/DWARF/SwiftSignalKitFramework
+  bazel-bin/Telegram/SwiftSignalKitFramework.framework.dSYM/Contents/Info.plist
+  bazel-bin/Telegram/PostboxFramework.framework.dSYM/Contents/Resources/DWARF/PostboxFramework
+  bazel-bin/Telegram/PostboxFramework.framework.dSYM/Contents/Info.plist
+  bazel-bin/Telegram/TelegramCoreFramework.framework.dSYM/Contents/Resources/DWARF/TelegramCoreFramework
+  bazel-bin/Telegram/TelegramCoreFramework.framework.dSYM/Contents/Info.plist
+  bazel-bin/Telegram/TelegramUIFramework.framework.dSYM/Contents/Resources/DWARF/TelegramUIFramework
+  bazel-bin/Telegram/TelegramUIFramework.framework.dSYM/Contents/Info.plist
+INFO: Elapsed time: 5660.328s, Critical Path: 4073.74s
+INFO: 7724 processes: 5462 disk cache hit, 1655 internal, 40 local, 567 worker.
+INFO: Build completed successfully, 7724 total actions
+/var/folders/sc/k_jj0cw97xl3c58x9snpn7480000gn/T/tmpq8zg2yjl/Payload/Fruitgram.app/Frameworks/MtProtoKitFramework.framework: replacing existing signature
+/var/folders/sc/k_jj0cw97xl3c58x9snpn7480000gn/T/tmpq8zg2yjl/Payload/Fruitgram.app/Frameworks/PostboxFramework.framework: replacing existing signature
+/var/folders/sc/k_jj0cw97xl3c58x9snpn7480000gn/T/tmpq8zg2yjl/Payload/Fruitgram.app/Frameworks/SwiftSignalKitFramework.framework: replacing existing signature
+/var/folders/sc/k_jj0cw97xl3c58x9snpn7480000gn/T/tmpq8zg2yjl/Payload/Fruitgram.app/Frameworks/TelegramCoreFramework.framework: replacing existing signature
+/var/folders/sc/k_jj0cw97xl3c58x9snpn7480000gn/T/tmpq8zg2yjl/Payload/Fruitgram.app/Frameworks/TelegramUIFramework.framework: replacing existing signature
+/var/folders/sc/k_jj0cw97xl3c58x9snpn7480000gn/T/tmpq8zg2yjl/Payload/Fruitgram.app: replacing existing signature
+icon and first screen: Fruitgram
+Fruitgram.ipa: app.fruitgram.ios 13.0.1, 74 MB
+https://github.com/Nazar927/fruitgram-ios/releases/tag/untagged-3d14acaff097fc8ec4d1
