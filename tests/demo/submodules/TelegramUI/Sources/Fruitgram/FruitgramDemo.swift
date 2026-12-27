@@ -359,9 +359,33 @@ enum FruitgramDemo {
                 return
             }
             context.sharedContext.navigateToChatController(NavigateToChatControllerParams(navigationController: rootController, context: context, chatLocation: .peer(peer), keepStack: .never, animated: false, completion: { controller in
+                self.noteWhatIsReady(controller)
                 completed(controller)
             }))
         })
+    }
+
+    /// A chat is shown only when all of this is ready.
+    private static func noteWhatIsReady(_ controller: ViewController) {
+        guard let chat = controller as? ChatControllerImpl else {
+            return
+        }
+        let opened = CFAbsoluteTimeGetCurrent()
+        let name = "\(chat.chatLocation.peerId?.id._internalGetInt64Value() ?? 0)"
+        let parts: [(String, Signal<Bool, NoError>)] = [
+            ("messages", chat.contentDataReady.get()),
+            ("wallpaper", chat.wallpaperReady.get()),
+            ("theme", chat.presentationReady.get()),
+            ("everything", chat.ready.get())
+        ]
+        for (part, signal) in parts {
+            let _ = (signal
+            |> filter { $0 }
+            |> take(1)
+            |> deliverOnMainQueue).start(next: { _ in
+                self.write("demo-checks.txt", String(format: "READY %@ %@ %.2f s\n", name, part, CFAbsoluteTimeGetCurrent() - opened), append: true)
+            })
+        }
     }
 
     /// The menu of a message and questions stay above everything until they are closed.
