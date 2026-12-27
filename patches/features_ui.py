@@ -611,6 +611,15 @@ def avatars(edit):
 """, 1))
 
 
+    # The avatar in the header of a chat sits in a round button: a square one
+    # would stick out of it.
+    edit("submodules/TelegramUI/Components/Chat/ChatAvatarNavigationNode/Sources/ChatAvatarNavigationNode.swift",
+         ("        self.avatarNode.setPeer(context: context, theme: theme, peer: peer, authorOfMessage: authorOfMessage, overrideImage: overrideImage, emptyColor: emptyColor, clipStyle: clipStyle, synchronousLoad: synchronousLoad, displayDimensions: displayDimensions, storeUnrounded: storeUnrounded)\n",
+          "        self.avatarNode.setPeer(context: context, theme: theme, peer: peer, authorOfMessage: authorOfMessage, overrideImage: overrideImage, emptyColor: emptyColor, clipStyle: clipStyle, synchronousLoad: synchronousLoad, displayDimensions: displayDimensions, storeUnrounded: storeUnrounded)\n"
+          "        self.avatarNode.contentNode.layer.cornerRadius = clipStyle == .round ? self.avatarNode.bounds.height * 0.5 : 0.0\n"
+          "        self.avatarNode.contentNode.layer.masksToBounds = clipStyle == .round\n", 1))
+
+
 def texts(edit):
     data = "submodules/TelegramPresentationData/Sources/"
 
