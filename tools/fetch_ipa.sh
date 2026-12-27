@@ -4,7 +4,12 @@ set -e
 if [ -n "$RUN_ID" ]; then
   gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -n Fruitgram-ipa -D ipa
 else
-  ID=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | select(.draft) | .assets[] | select(.name==\"$ASSET\") | .id" | head -1)
+  # The file disappears for a minute while a new build replaces it.
+  for attempt in $(seq 1 20); do
+    ID=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | select(.draft) | .assets[] | select(.name==\"$ASSET\" and .state==\"uploaded\") | .id" | head -1)
+    [ -n "$ID" ] && break
+    echo "$ASSET is not there yet"; sleep 15
+  done
   mkdir -p ipa
   gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$ID" > ipa/app.ipa
 fi
