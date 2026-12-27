@@ -623,7 +623,10 @@ def texts(edit):
 
 /// The app never calls itself by the name of the original.
 func fruitgramRenamed(_ dict: [String: String]) -> [String: String] {
-    var result = dict.mapValues(Fruitgram.renamed)
+    var result = dict.mapValues { value -> String in
+        // A few headers are written in capital letters.
+        return Fruitgram.renamed(value).replacingOccurrences(of: "TELEGRAM", with: "FRUITGRAM")
+    }
     result["Settings.TipsUsername"] = dict["Settings.TipsUsername"]
     return result
 }
@@ -638,6 +641,11 @@ func fruitgramRenamed(_ dict: [String: String]) -> [String: String] {
     premium = ("[Telegram Premium]()", "[Fruitgram Premium]()", 1)
     edit("submodules/TelegramUI/Components/PeerInfo/PeerCopyProtectionInfoScreen/Sources/PeerCopyProtectionInfoScreen.swift", premium)
     edit("submodules/TelegramUI/Sources/Chat/ChatMessageActionOptions.swift", premium)
+    # The photo album, and the letter to the support about problems with a login.
+    edit("submodules/TelegramUI/Sources/StoreDownloadedMedia.swift",
+         ('let albumName = "Telegram"', 'let albumName = "Fruitgram"', 1))
+    edit("submodules/AuthorizationUI/Sources/AuthorizationSequenceController.swift",
+         ('emailBody.append("Telegram: \\(appVersion)\\n")', 'emailBody.append("Fruitgram: \\(appVersion)\\n")', 1))
 
 
 def application(edit):

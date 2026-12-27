@@ -16,7 +16,9 @@ import SettingsUI
 /// simulator alone. Nobody is registered anywhere, every connection goes to a
 /// closed port. The app walks through its screens, the script takes pictures.
 enum FruitgramDemo {
-    static let isOn = CommandLine.arguments.contains("--fruitgram-demo")
+    /// The second start: are the switches still there, does the app open with them?
+    private static let isAgain = CommandLine.arguments.contains("--fruitgram-demo-again")
+    static let isOn = isAgain || CommandLine.arguments.contains("--fruitgram-demo")
 
     private static let me = userId(700001)
     private static let orange = userId(700002)
@@ -64,7 +66,9 @@ enum FruitgramDemo {
         guard self.isOn else {
             return .single(Void())
         }
-        self.write("demo-checks.txt", "")
+        if !self.isAgain {
+            self.write("demo-checks.txt", "")
+        }
         self.write("demo-now.txt", "start")
         self.write("demo-taken.txt", "")
         return accountManager.transaction { transaction -> Void in
@@ -163,6 +167,13 @@ enum FruitgramDemo {
 
     static func start(context: AccountContextImpl, accountManager: AccountManager<TelegramAccountManagerTypes>, rootController: TelegramRootController) {
         guard self.isOn else {
+            return
+        }
+        if self.isAgain {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 4.0) {
+                self.check("switches survive a restart", Fruitgram.isOn(.hideAllChats) && Fruitgram.avatarRounding == 25 && FruitgramPicture.chatList.isSet)
+                self.play([Step(name: "99-second-start", seconds: 0.5, action: {})])
+            }
             return
         }
         let _ = (context.account.postbox.transaction { transaction -> Void in
@@ -516,8 +527,11 @@ enum FruitgramDemo {
             rootController.popToRoot(animated: false)
             Fruitgram.set(.streamerMode, true)
         }
-        add("last", 1.0) {
+        add("last", 1.6) {
             self.resetSwitches()
+            Fruitgram.set(.hideAllChats, true)
+            Fruitgram.avatarRounding = 25
+            let _ = FruitgramPicture.chatList.set(self.picture([.systemPurple, .systemOrange]))
         }
         return steps
     }
