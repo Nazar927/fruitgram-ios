@@ -45,7 +45,7 @@ build() {
   if [ "$(uname -m)" = "x86_64" ]; then python3 "$REPO/tools/bazel_x86.py"; fi
   python3 -u build-system/Make/Make.py --cacheDir="$HOME/telegram-bazel-cache" build \
     --configurationPath=build-system/fruitgram-configuration.json --codesigningInformationPath=build-system/fake-codesigning \
-    --configuration=release_arm64 --buildNumber="${BUILD_NUMBER:-100000}" --continueOnError
+    --configuration=release_arm64 --buildNumber="$((100100 + ${BUILD_NUMBER:-0}))" --continueOnError
 }
 
 finish() { # the app for the tests
