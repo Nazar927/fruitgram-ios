@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 import features_core
+import features_ui
 
 APP_NAME = "Fruitgram"
 
@@ -22,10 +23,13 @@ def edit(relative, *changes):
     path = root / relative
     text = path.read_text(encoding="utf-8")
     for old, new, count in changes:
-        found = text.count(old)
+        # Empty lines of the app often hold spaces, they do not matter here.
+        lines = old.split("\n")
+        pattern = "\n".join(re.escape(line) if line.strip() or index in (0, len(lines) - 1) else r"[ \t]*"
+                            for index, line in enumerate(lines))
+        text, found = re.subn(pattern, lambda _: new, text)
         if found != count:
             sys.exit(f"{relative}: expected {count} of {old[:70]!r}, found {found}")
-        text = text.replace(old, new)
     path.write_text(text, encoding="utf-8")
     print(f"{relative}: {len(changes)} change(s)")
 
@@ -467,3 +471,4 @@ key_from_file()
 readable_documents()
 copy_sources()
 features_core.apply(edit)
+features_ui.apply(edit)

@@ -43,11 +43,18 @@ def brand(app, info):
         old.unlink()
     for image in assets.glob("*.png"):
         shutil.copy(image, app / image.name)
-    files = ["FruitgramIcon60x60"]
-    for key, names in (("CFBundleIcons", files),
-                       ("CFBundleIcons~ipad", files + ["FruitgramIcon76x76", "FruitgramIcon83.5x83.5"])):
+    fruits = sorted(image.name.split("60x60")[0] for image in assets.glob("Fruit*60x60@3x.png"))
+    fruits.remove("FruitgramIcon")
+    for key, sizes in (("CFBundleIcons", ["60x60"]),
+                       ("CFBundleIcons~ipad", ["60x60", "76x76", "83.5x83.5"])):
+        for icon in info[key].get("CFBundleAlternateIcons", {}).values():
+            for name in icon["CFBundleIconFiles"]:
+                for old in app.glob(name + "*.png"):
+                    old.unlink()
         # Without CFBundleIconName iOS takes these files, not the asset catalog.
-        info[key]["CFBundlePrimaryIcon"] = {"CFBundleIconFiles": names}
+        info[key]["CFBundlePrimaryIcon"] = {"CFBundleIconFiles": ["FruitgramIcon" + size for size in sizes]}
+        info[key]["CFBundleAlternateIcons"] = {
+            name: {"CFBundleIconFiles": [name + size for size in sizes]} for name in fruits}
 
     path = app / "en.lproj" / "Localizable.strings"
     strings = plistlib.loads(path.read_bytes())
