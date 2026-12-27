@@ -64,6 +64,8 @@ final class FruitgramChatListBackgroundView: UIView {
     }
 
     func update(size: CGSize, theme: PresentationTheme) {
+        self.frame = CGRect(origin: CGPoint(), size: size)
+
         let image = FruitgramPicture.chatList.image
         self.isHidden = image == nil
         if self.imageView.image !== image {
