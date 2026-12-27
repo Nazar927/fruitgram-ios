@@ -103,6 +103,9 @@ def main():
     if int(info["CFBundleVersion"]) < 100000:
         info["CFBundleVersion"] = str(100100 + int(info["CFBundleVersion"]))
     info.pop("NSSiriUsageDescription", None)
+    # "Files" shows this name for files with a theme.
+    for kind in info.get("UTImportedTypeDeclarations", []):
+        kind["UTTypeDescription"] = kind["UTTypeDescription"].replace("Telegram", NAME)
     brand(app, info)
     info_path.write_bytes(plistlib.dumps(info, fmt=plistlib.FMT_BINARY))
 

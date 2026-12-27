@@ -547,6 +547,15 @@ def profile_and_settings(edit):
     edit("submodules/ItemListUI/Sources/Items/ItemListSwitchItem.swift",
          ("maximumNumberOfLines: item.maximumNumberOfLines, truncationType: .end, constrainedSize: CGSize(width: params.width - leftInset - params.rightInset - 64.0,",
           "maximumNumberOfLines: item.maximumNumberOfLines, truncationType: .end, constrainedSize: CGSize(width: params.width - leftInset - params.rightInset - 88.0,", 1))
+    # The edit history: blocks with the same corners as on the other pages.
+    edit("submodules/ItemListUI/Sources/Items/ItemListMultilineTextItem.swift",
+         ("            let separatorHeight = UIScreenPixel\n",
+          "            let separatorHeight = UIScreenPixel\n"
+          "            let isGlass = (item.tag as? String) == \"glass\"\n"
+          "            let verticalInset: CGFloat = isGlass ? 15.0 : 11.0\n", 1),
+         ("height: titleLayout.size.height + 22.0)", "height: titleLayout.size.height + verticalInset * 2.0)", 2),
+         ("bottom: hasBottomCorners) : nil", "bottom: hasBottomCorners, glass: isGlass) : nil", 1),
+         ("CGPoint(x: leftInset, y: 11.0), size: titleLayout.size)", "CGPoint(x: leftInset, y: verticalInset), size: titleLayout.size)", 1))
     edit("submodules/SettingsUI/Sources/Data and Storage/WebBrowserItem.swift",
          ('?.imageName ?? "BlueIcon"', '?.imageName ?? "FruitgramIcon60x60"', 1))
 

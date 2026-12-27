@@ -40,7 +40,7 @@ private struct FruitgramMessageEntry: ItemListNodeEntry {
         case let .text(text):
             return ItemListMultilineTextItem(presentationData: presentationData, text: text, enabledEntityTypes: [], sectionId: self.section, style: .blocks, action: {
                 copy(text)
-            })
+            }, tag: "glass")
         case let .value(title, value):
             return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: title, label: value, sectionId: self.section, style: .blocks, disclosureStyle: .none, action: {
                 copy(value)
