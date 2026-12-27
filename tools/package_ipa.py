@@ -99,6 +99,9 @@ def main():
     info["CFBundleExecutable"] = NAME
     info["CFBundleName"] = NAME
     info["CFBundleDisplayName"] = NAME
+    # "Live build" counts its runs from 1, but builds with 100018 are already out.
+    if int(info["CFBundleVersion"]) < 100000:
+        info["CFBundleVersion"] = str(100100 + int(info["CFBundleVersion"]))
     info.pop("NSSiriUsageDescription", None)
     brand(app, info)
     info_path.write_bytes(plistlib.dumps(info, fmt=plistlib.FMT_BINARY))
@@ -118,7 +121,7 @@ def main():
     target.unlink(missing_ok=True)
     subprocess.run(["zip", "-qry", str(target), "Payload"], cwd=work, check=True)
     shutil.rmtree(work)
-    print(f"{target.name}: {info['CFBundleIdentifier']} {info['CFBundleShortVersionString']}, "
+    print(f"{target.name}: {info['CFBundleIdentifier']} {info['CFBundleShortVersionString']} ({info['CFBundleVersion']}), "
           f"{target.stat().st_size // 1048576} MB")
 
 
