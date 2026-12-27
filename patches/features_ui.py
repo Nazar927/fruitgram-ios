@@ -90,7 +90,10 @@ def messages(edit):
                     }
                 }
                 if incoming && item.associatedData.isSuspiciousPeer, let entities = messageEntities {
-""", 1))
+""", 1),
+         # The preview on the page "Chats" (all previews in settings show 18:20).
+         ("                        edited: edited && !item.presentationData.isPreview,\n",
+          "                        edited: edited && (!item.presentationData.isPreview || item.message.timestamp == 66000),\n", 1))
 
     # Half-transparent deleted messages.
     edit(chat + "ChatMessageItemView/Sources/ChatMessageItemView.swift",
@@ -540,6 +543,10 @@ def profile_and_settings(edit):
           "flags: messageItem.outgoing ? [] : [.Incoming], tags: [], globalTags: [], localTags: messageItem.isFruitgramDeleted ? [.FruitgramDeleted] : [],", 1),
          ("attributes: messageItem.reply != nil ? [ReplyMessageAttribute(messageId: replyMessageId, threadMessageId: nil, quote: nil, isQuote: false, innerSubject: nil)] : [], media: []",
           "attributes: attributes, media: []", 1))
+    # Switches are wider since iOS 26: long titles went under them.
+    edit("submodules/ItemListUI/Sources/Items/ItemListSwitchItem.swift",
+         ("maximumNumberOfLines: item.maximumNumberOfLines, truncationType: .end, constrainedSize: CGSize(width: params.width - leftInset - params.rightInset - 64.0,",
+          "maximumNumberOfLines: item.maximumNumberOfLines, truncationType: .end, constrainedSize: CGSize(width: params.width - leftInset - params.rightInset - 88.0,", 1))
     edit("submodules/SettingsUI/Sources/Data and Storage/WebBrowserItem.swift",
          ('?.imageName ?? "BlueIcon"', '?.imageName ?? "FruitgramIcon60x60"', 1))
 

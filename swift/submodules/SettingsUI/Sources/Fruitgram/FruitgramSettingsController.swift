@@ -77,7 +77,8 @@ private enum FruitgramSettingsAction: Equatable {
 }
 
 private enum FruitgramSettingsRow: Equatable {
-    case logo(image: UIImage?, title: String, text: String)
+    /// `isAttached`: right above the next block.
+    case logo(image: UIImage?, title: String, text: String, isAttached: Bool)
     case header(String)
     case text(String)
     case toggle(FruitgramFlag, title: String, value: Bool)
@@ -105,8 +106,8 @@ private struct FruitgramSettingsEntry: ItemListNodeEntry {
     func item(presentationData: ItemListPresentationData, arguments: Any) -> ListViewItem {
         let arguments = arguments as! FruitgramSettingsArguments
         switch self.row {
-        case let .logo(image, title, text):
-            return FruitgramLogoItem(theme: presentationData.theme, image: image, title: title, text: text, sectionId: self.section)
+        case let .logo(image, title, text, isAttached):
+            return FruitgramLogoItem(theme: presentationData.theme, image: image, title: title, text: text, isAttached: isAttached, sectionId: self.section)
         case let .header(text):
             return ItemListSectionHeaderItem(presentationData: presentationData, text: text.uppercased(), sectionId: self.section)
         case let .text(text):
@@ -120,7 +121,11 @@ private struct FruitgramSettingsEntry: ItemListNodeEntry {
                 arguments.setGhost(value)
             })
         case let .link(action, icon, title, label):
-            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, icon: icon, title: title, label: label, sectionId: self.section, style: .blocks, action: {
+            var disclosureStyle: ItemListDisclosureStyle = .arrow
+            if case .removeShadowBan = action {
+                disclosureStyle = .none
+            }
+            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, icon: icon, title: title, label: label, sectionId: self.section, style: .blocks, disclosureStyle: disclosureStyle, action: {
                 arguments.tap(action)
             })
         case let .button(action, title, isDestructive):
@@ -185,7 +190,7 @@ private func fruitgramSettingsEntries(page: FruitgramSettingsPage, state: Fruitg
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
         rows.add("logo", .logo(image: FruitgramIcons.logo, title: "Fruitgram \(version)", text: t(
             "Мессенджер, в котором всё настраивается под себя: режим призрака, сохранение удалённых сообщений, история правок и многое другое.",
-            "A messenger you can make your own: ghost mode, kept deleted messages, edit history and more.")))
+            "A messenger you can make your own: ghost mode, kept deleted messages, edit history and more."), isAttached: false))
 
         rows.startBlock(t("Категории", "Categories"))
         rows.add("ghost", .link(.page(.ghost), icon: FruitgramIcons.ghost, title: FruitgramSettingsPage.ghost.title, label: Fruitgram.isGhost ? "👻" : ""))
@@ -247,7 +252,7 @@ private func fruitgramSettingsEntries(page: FruitgramSettingsPage, state: Fruitg
 
     case .general:
         rows.startBlock(t("Удалённые сообщения", "Deleted messages"))
-        rows.toggle(.keepDeleted, t("Сохранять удалённые сообщения", "Keep deleted messages"))
+        rows.toggle(.keepDeleted, t("Сохранять удалённые", "Keep deleted messages"))
         if state.deletedCount > 0 {
             rows.add("clearDeleted", .button(.clearDeleted, title: t("Очистить сохранённые (\(state.deletedCount))", "Clear kept messages (\(state.deletedCount))"), isDestructive: true))
         }
@@ -292,7 +297,8 @@ private func fruitgramSettingsEntries(page: FruitgramSettingsPage, state: Fruitg
         }
 
         rows.startBlock(t("Закругление аватарок", "Avatar rounding"))
-        rows.add("avatarPreview", .logo(image: state.avatar, title: state.accountPeer?.compactDisplayTitle ?? "", text: ""))
+        rows.add("avatarPreview", .logo(image: state.avatar, title: state.accountPeer?.compactDisplayTitle ?? "", text: "", isAttached: true))
+        rows.startBlock()
         rows.add("avatarRounding", .link(.avatarRounding, icon: nil, title: t("Форма", "Shape"), label: fruitgramRoundingTitle(Fruitgram.avatarRounding)))
         rows.text(t(
             "Форма аватарок в списке чатов и в чатах. Уже открытые экраны обновятся после перезапуска приложения.",
@@ -300,7 +306,7 @@ private func fruitgramSettingsEntries(page: FruitgramSettingsPage, state: Fruitg
 
         rows.startBlock(t("Вид", "Look"))
         rows.toggle(.hidePremiumStatuses, t("Скрыть премиум-статусы", "Hide premium statuses"))
-        rows.toggle(.noChatWallpapers, t("Отключить фоны от собеседников", "Disable backgrounds set by others"))
+        rows.toggle(.noChatWallpapers, t("Скрыть фоны собеседников", "Hide backgrounds set by others"))
         rows.text(t(
             "Фоны и темы, которые собеседник поставил на чат, не будут показываться.",
             "Wallpapers and themes set for a chat by the other person won't be shown."))
@@ -358,7 +364,7 @@ private func fruitgramSettingsEntries(page: FruitgramSettingsPage, state: Fruitg
         rows.toggle(.hideShareButton, t("Скрыть боковую кнопку «Поделиться»", "Hide the side \"Share\" button"))
         rows.toggle(.noColoredReplies, t("Отключить цветные ответы", "Disable colored replies"))
         rows.toggle(.fadeDeleted, t("Полупрозрачные удалённые сообщения", "Semi-transparent deleted messages"))
-        rows.toggle(.messageDetails, t("Пункт «Детали» в меню сообщения", "\"Details\" in the message menu"))
+        rows.toggle(.messageDetails, t("«Детали» в меню сообщения", "\"Details\" in the message menu"))
         rows.text(t(
             "«Заменить на иконки» показывает ✏️ вместо «изменено» и 🗑 вместо «удалено» рядом со временем.",
             "\"Replace with icons\" shows ✏️ instead of \"edited\" and 🗑 instead of \"deleted\" next to the time."))

@@ -151,8 +151,22 @@ enum FruitgramDemo {
             let last = messages.map({ $0.index?.id.id ?? 0 }).max() ?? 0
             transaction.resetIncomingReadStates([peerId: [Namespaces.Message.Cloud: .idBased(maxIncomingReadId: unread == 0 ? last : last - 1, maxOutgoingReadId: last, maxKnownId: last, count: unread, markedUnread: false)]])
         }
-        if let hole = telegramPostboxSeedConfiguration.initializeChatListWithHole.topLevel {
+        // What the server usually adds: details about everybody, the list of chats and the archive.
+        transaction.updatePeerCachedData(peerIds: Set([self.me, self.orange, self.lime, self.cherry]), update: { _, _ in
+            return CachedUserData()
+        })
+        transaction.updatePeerCachedData(peerIds: Set([self.group]), update: { _, _ in
+            return CachedGroupData()
+        })
+        transaction.updatePeerCachedData(peerIds: Set([self.channel]), update: { _, _ in
+            return CachedChannelData()
+        })
+        let holes = telegramPostboxSeedConfiguration.initializeChatListWithHole
+        if let hole = holes.topLevel {
             transaction.replaceChatListHole(groupId: .root, index: hole.index, hole: nil)
+        }
+        if let hole = holes.groups {
+            transaction.replaceChatListHole(groupId: Namespaces.PeerGroup.archive, index: hole.index, hole: nil)
         }
         transaction.setPinnedItemIds(groupId: .root, itemIds: [.peer(self.group)])
     }
@@ -172,7 +186,27 @@ enum FruitgramDemo {
         if self.isAgain {
             DispatchQueue.main.asyncAfter(deadline: .now() + 4.0) {
                 self.check("switches survive a restart", Fruitgram.isOn(.hideAllChats) && Fruitgram.avatarRounding == 25 && FruitgramPicture.chatList.isSet)
-                self.play([Step(name: "99-second-start", seconds: 0.5, action: {})])
+                self.play([
+                    Step(name: "91-second-start", seconds: 0.5, action: {}),
+                    Step(name: "92-second-chat", seconds: 2.5, action: {
+                        self.openChat(self.group, context: context, rootController: rootController, completed: { _ in })
+                    }),
+                    Step(name: "93-second-settings", seconds: 2.0, action: {
+                        rootController.popToRoot(animated: false)
+                        rootController.openSettings(edit: false)
+                    }),
+                    Step(name: "94-second-page", seconds: 1.6, action: {
+                        rootController.pushViewController(fruitgramSettingsController(context: context, page: .root), animated: false)
+                    }),
+                    Step(name: "95-second-page-chats", seconds: 1.6, action: {
+                        rootController.popToRoot(animated: false)
+                        rootController.pushViewController(fruitgramSettingsController(context: context, page: .chats), animated: false)
+                    }),
+                    Step(name: "96-second-page-appearance", seconds: 1.6, action: {
+                        rootController.popToRoot(animated: false)
+                        rootController.pushViewController(fruitgramSettingsController(context: context, page: .appearance), animated: false)
+                    })
+                ])
             }
             return
         }
@@ -317,6 +351,19 @@ enum FruitgramDemo {
         return result
     }
 
+    private static func openChat(_ peerId: PeerId, context: AccountContextImpl, rootController: TelegramRootController, completed: @escaping (ViewController) -> Void) {
+        let _ = (context.engine.data.get(TelegramEngine.EngineData.Item.Peer.Peer(id: peerId))
+        |> deliverOnMainQueue).start(next: { peer in
+            guard let peer else {
+                self.check("open a chat", false, "no peer")
+                return
+            }
+            context.sharedContext.navigateToChatController(NavigateToChatControllerParams(navigationController: rootController, context: context, chatLocation: .peer(peer), keepStack: .never, animated: false, completion: { controller in
+                completed(controller)
+            }))
+        })
+    }
+
     private static func resetSwitches() {
         for flag in [FruitgramFlag.noBubbleTail, .hideShareButton, .noColoredReplies, .fadeDeleted, .showSeconds, .zalgoFilter, .hideAllChats, .hideFolderCounters, .streamerMode, .filters] {
             Fruitgram.set(flag, false)
@@ -345,15 +392,8 @@ enum FruitgramDemo {
             }
         }
         func openChat(_ peerId: PeerId) {
-            let _ = (context.engine.data.get(TelegramEngine.EngineData.Item.Peer.Peer(id: peerId))
-            |> deliverOnMainQueue).start(next: { peer in
-                guard let peer else {
-                    self.check("open a chat", false, "no peer")
-                    return
-                }
-                context.sharedContext.navigateToChatController(NavigateToChatControllerParams(navigationController: rootController, context: context, chatLocation: .peer(peer), keepStack: .never, animated: false, completion: { controller in
-                    opened = controller
-                }))
+            self.openChat(peerId, context: context, rootController: rootController, completed: { controller in
+                opened = controller
             })
         }
         func page(_ name: String, _ page: FruitgramSettingsPage, scrolls: Int = 0) {
@@ -425,11 +465,14 @@ enum FruitgramDemo {
                 self.check("the chat is open", false)
                 return
             }
+            var visible = 0
             chat.chatDisplayNode.historyNode.forEachVisibleMessageItemNode { node in
+                visible += 1
                 if let message = node.item?.message, message.id == self.messageId(self.group, 105) {
                     chat.openMessageContextMenu(message: EngineMessage(message), selectAll: false, node: node, frame: node.bounds, anyRecognizer: nil, location: nil)
                 }
             }
+            self.check("messages are on the screen", visible >= 5, "\(visible)")
         }
         add("question-before-sending", 1.6) {
             rootController.popToRoot(animated: false)
@@ -494,9 +537,9 @@ enum FruitgramDemo {
             rootController.popToRoot(animated: false)
             push(fruitgramSettingsController(context: context, page: .shadowBan))
         }
-        page("general", .general, scrolls: 2)
-        page("appearance", .appearance, scrolls: 3)
-        page("chats", .chats, scrolls: 1)
+        page("general", .general, scrolls: 1)
+        page("appearance", .appearance, scrolls: 2)
+        page("chats", .chats)
         add("page-chats-changed", 1.6) {
             Fruitgram.set(.noBubbleTail, true)
             Fruitgram.set(.fadeDeleted, true)

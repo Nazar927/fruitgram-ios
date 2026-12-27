@@ -1,7 +1,8 @@
 #!/bin/bash
 # Test build (FRUITGRAM_DEMO=1) in the simulator: the app opens a made-up local
 # account, checks the core and walks through its screens; here every screen gets
-# a picture. Then it starts once more with the switches it was left with.
+# a picture. Then it starts once more with the switches it was left with, now
+# in the dark.
 # Results: out/demo-*.png, out/demo-checks.txt.
 APP=$(ls -d Payload/*.app | head -1)
 ID=$(/usr/libexec/PlistBuddy -c "Print CFBundleIdentifier" "$APP/Info.plist")
@@ -41,6 +42,7 @@ walk() { # walk <launch argument>: 0 when the app came to the end
 
 BAD=""
 walk --fruitgram-demo || BAD=1
+xcrun simctl ui booted appearance dark
 walk --fruitgram-demo-again || BAD=1
 cp "$DOCS/demo-checks.txt" out/ 2>/dev/null; cat out/demo-checks.txt
 for f in out/demo-crash*.txt; do [ -f "$f" ] && { BAD=1; echo "--- $f"; cat "$f"; }; done

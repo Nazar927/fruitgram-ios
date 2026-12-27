@@ -118,13 +118,15 @@ final class FruitgramLogoItem: ListViewItem, ItemListItem {
     let image: UIImage?
     let title: String
     let text: String
+    let requestsNoInset: Bool
     let sectionId: ItemListSectionId
 
-    init(theme: PresentationTheme, image: UIImage?, title: String, text: String, sectionId: ItemListSectionId) {
+    init(theme: PresentationTheme, image: UIImage?, title: String, text: String, isAttached: Bool, sectionId: ItemListSectionId) {
         self.theme = theme
         self.image = image
         self.title = title
         self.text = text
+        self.requestsNoInset = isAttached
         self.sectionId = sectionId
     }
 

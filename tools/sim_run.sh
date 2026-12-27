@@ -8,7 +8,13 @@
 BUNDLE="$1"; LABEL="$2"; SECONDS_TO_LIVE=$(($3 * ${SLOW:-1})); shift 3
 OUT="${OUT:-out}"; mkdir -p "$OUT"
 limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }
-picture() { limit 90 xcrun simctl io booted screenshot "$OUT/$LABEL-$1.png" >/dev/null 2>&1; }
+picture() { # a busy Mac sometimes gives no picture at the first attempt
+  for attempt in 1 2 3; do
+    limit 90 xcrun simctl io booted screenshot "$OUT/$LABEL-$1.png" >/dev/null 2>&1
+    [ -s "$OUT/$LABEL-$1.png" ] && return
+    sleep 2
+  done
+}
 result() { echo "[$LABEL] RESULT: $*"; echo "$LABEL $*" >> "$OUT/results.txt"; }
 if [ -n "$INJECT" ]; then
   export SIMCTL_CHILD_DYLD_INSERT_LIBRARIES=/tmp/fg-inject.dylib
@@ -30,7 +36,9 @@ else
   done
   picture final
   if [ -z "$DIED" ]; then
-    if python3 "$(dirname "$0")/blank_screen.py" "$OUT/$LABEL-final.png"; then
+    if [ ! -s "$OUT/$LABEL-final.png" ]; then
+      result "ALIVE after ${SECONDS_TO_LIVE}s, but there is NO PICTURE"
+    elif python3 "$(dirname "$0")/blank_screen.py" "$OUT/$LABEL-final.png"; then
       result "ALIVE after ${SECONDS_TO_LIVE}s, but the screen is EMPTY"; SAMPLE=1
     else
       result "ALIVE after ${SECONDS_TO_LIVE}s"
