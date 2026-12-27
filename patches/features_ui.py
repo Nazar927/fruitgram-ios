@@ -695,4 +695,17 @@ def application(edit):
     edit(ui + "ApplicationContext.swift",
          ("        self.rootController = TelegramRootController(context: context)\n",
           "        self.rootController = TelegramRootController(context: context)\n"
-          "        let _ = Fruitgram.refreshBlocked(account: context.account).startStandalone()\n", 1))
+          "        let _ = Fruitgram.refreshBlocked(account: context.account).startStandalone()\n", 1),
+         # Chats waited for the phone contacts and did not open at all until the
+         # question about access to them was answered. A sideloaded app may never
+         # get to ask it.
+         ("""        self.context.sharedContext.deviceContactPhoneNumbers.set(optionalImportableContacts
+        |> map { contacts in
+            return Set(contacts.keys.map { cleanPhoneNumber($0.rawValue) })
+        })
+""", """        self.context.sharedContext.deviceContactPhoneNumbers.set(Signal<Set<String>, NoError>.single(Set())
+        |> then(optionalImportableContacts
+        |> map { contacts -> Set<String> in
+            return Set(contacts.keys.map { cleanPhoneNumber($0.rawValue) })
+        }))
+""", 1))
