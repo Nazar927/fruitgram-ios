@@ -9,13 +9,19 @@ on:
         description: "How long to keep the session"
         required: false
         default: "310"
+      demo:
+        description: "Test build with a made-up account (tests/demo)"
+        type: boolean
+        default: false
+
+run-name: ${{ inputs.demo && 'Live build with the demo account' || 'Live build' }}
 
 permissions:
   contents: write
   actions: read
 
 concurrency:
-  group: live-build
+  group: live-build-${{ inputs.demo }}
   cancel-in-progress: true
 
 jobs:
@@ -85,6 +91,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SESSION_MINUTES: ${{ inputs.minutes }}
+          FRUITGRAM_DEMO: ${{ inputs.demo && '1' || '' }}
           BUILD_NUMBER: ${{ github.run_number }}
         run: bash fruitgram/tools/live_build.sh
 

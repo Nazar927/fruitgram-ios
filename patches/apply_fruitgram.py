@@ -15,6 +15,7 @@ import features_ui
 APP_NAME = "Fruitgram"
 
 root = Path(sys.argv[1])
+REPO = Path(__file__).resolve().parent.parent
 
 
 def edit(relative, *changes):
@@ -444,10 +445,9 @@ static void fruitgramReadKey(int32_t *apiId, NSString * __strong *apiHash) {
 """
 
 
-def copy_sources():
+def copy_sources(source=REPO / "swift"):
     """New files of Fruitgram; swift/ has the same folders as Telegram-iOS."""
-    source = Path(__file__).resolve().parent.parent / "swift"
-    files = [path for path in source.rglob("*") if path.is_file()]
+    files = [path for path in source.glob("submodules/**/*") if path.is_file()]
     for path in files:
         target = root / path.relative_to(source)
         if target.exists():
@@ -472,3 +472,9 @@ readable_documents()
 copy_sources()
 features_core.apply(edit)
 features_ui.apply(edit)
+# FRUITGRAM_DEMO=1: a test build that shows all screens without a real account.
+if os.environ.get("FRUITGRAM_DEMO"):
+    sys.path.insert(0, str(REPO / "tests" / "demo"))
+    import demo_patch
+    copy_sources(REPO / "tests" / "demo")
+    demo_patch.apply(edit)

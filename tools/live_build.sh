@@ -6,6 +6,10 @@
 #   tail.txt    the last lines            log.txt     the end of the full output
 # A commit with [stop] in its message ends the session. A finished app is put
 # into the draft release "live" for the tests (draft_asset=live.ipa).
+# With FRUITGRAM_DEMO=1 the same for a test build with a made-up account: the
+# branch is "demo-log", the file is demo.ipa.
+NAME=live; LOG_BRANCH=dev-log
+if [ -n "$FRUITGRAM_DEMO" ]; then NAME=demo; LOG_BRANCH=demo-log; fi
 TG=/Users/Shared/telegram-ios
 REPO="$GITHUB_WORKSPACE/fruitgram"
 OUT="$GITHUB_WORKSPACE/live"
@@ -27,7 +31,7 @@ publish() { # publish <state>
   tail -60 cut.txt > tail.txt
   tail -c 400000 cut.txt > log.txt; rm -f cut.txt
   git add -A && git commit -q --amend -m "live: $1" 2>/dev/null || git commit -q -m "live: $1"
-  git -c http.https://github.com/.extraheader="$AUTH" push -qf "https://github.com/$GITHUB_REPOSITORY.git" HEAD:refs/heads/dev-log 2>/dev/null
+  git -c http.https://github.com/.extraheader="$AUTH" push -qf "https://github.com/$GITHUB_REPOSITORY.git" "HEAD:refs/heads/$LOG_BRANCH" 2>/dev/null
 }
 
 prepare() { # the newest version of the changes on clean sources
@@ -48,10 +52,10 @@ finish() { # the app for the tests
   mkdir -p "$GITHUB_WORKSPACE/out" "$GITHUB_WORKSPACE/symbols"
   python3 "$REPO/tools/package_ipa.py" "$TG/bazel-bin/Telegram/Telegram.ipa" "$GITHUB_WORKSPACE/out/Fruitgram.ipa" || return 1
   rm -rf "$GITHUB_WORKSPACE"/symbols/* && cp -RL "$TG"/bazel-bin/Telegram/*.dSYM "$GITHUB_WORKSPACE/symbols/"
-  cp "$GITHUB_WORKSPACE/out/Fruitgram.ipa" "$OUT/live.ipa"
-  (cd "$GITHUB_WORKSPACE" && zip -qr "$OUT/live-symbols.zip" symbols)
+  cp "$GITHUB_WORKSPACE/out/Fruitgram.ipa" "$OUT/$NAME.ipa"
+  (cd "$GITHUB_WORKSPACE" && zip -qr "$OUT/$NAME-symbols.zip" symbols)
   gh release view live -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create live --draft -R "$GITHUB_REPOSITORY" --title "live build (temporary)" --notes "Test builds without an API key."
-  gh release upload live "$OUT/live.ipa" "$OUT/live-symbols.zip" --clobber -R "$GITHUB_REPOSITORY"
+  gh release upload live "$OUT/$NAME.ipa" "$OUT/$NAME-symbols.zip" --clobber -R "$GITHUB_REPOSITORY"
 }
 
 CURRENT=""; STATE="waiting"; BUILD_PID=""; BUILD_START=$SECONDS; LAST_PUBLISH=0
