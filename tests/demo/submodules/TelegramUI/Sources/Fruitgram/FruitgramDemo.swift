@@ -364,6 +364,17 @@ enum FruitgramDemo {
         })
     }
 
+    /// The menu of a message and questions stay above everything until they are closed.
+    private static func closeOverlays(context: AccountContextImpl, chat: ViewController?) {
+        (chat as? ChatControllerImpl)?.currentContextController?.dismiss(completion: nil)
+        context.sharedContext.mainWindow?.forEachViewController({ controller in
+            if String(describing: type(of: controller)).contains("Alert") {
+                (controller as? ViewController)?.dismiss(completion: nil)
+            }
+            return true
+        })
+    }
+
     private static func resetSwitches() {
         for flag in [FruitgramFlag.noBubbleTail, .hideShareButton, .noColoredReplies, .fadeDeleted, .showSeconds, .zalgoFilter, .hideAllChats, .hideFolderCounters, .streamerMode, .filters] {
             Fruitgram.set(flag, false)
@@ -474,16 +485,18 @@ enum FruitgramDemo {
             }
             self.check("messages are on the screen", visible >= 5, "\(visible)")
         }
-        add("question-before-sending", 1.6) {
+        add("question-before-sending", 3.2) {
+            self.closeOverlays(context: context, chat: opened)
             rootController.popToRoot(animated: false)
             openChat(self.orange)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) {
                 Fruitgram.set(.confirmStickers, true)
                 (opened as? ChatControllerImpl)?.fruitgramConfirm(.confirmStickers, send: {})
                 Fruitgram.set(.confirmStickers, false)
             }
         }
         add("edit-history", 1.6) {
+            self.closeOverlays(context: context, chat: opened)
             rootController.popToRoot(animated: false)
             let _ = (self.message(self.messageId(self.group, 105), context: context)
             |> deliverOnMainQueue).start(next: { message in
